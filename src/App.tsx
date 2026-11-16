@@ -1112,8 +1112,14 @@ const HeroSheet = () => (
 );
 
 // ===================== KONTEN HALAMAN UTAMA =====================
+// Cakupan data wilayah (dibulatkan). Ubah di sini saja, semua teks di halaman ikut berubah.
+const FMT_KABKOTA = 'lebih dari 500';
+const FMT_DESA = 'lebih dari 80.000';
+const RINGKAS_KABKOTA = '500+';
+const RINGKAS_DESA = '80 ribu+';
+
 const FEATURES = [
-  { icon: 'pin', title: 'Wilayah bertingkat', text: 'Pilih provinsi, kabupaten/kota, lalu desa atau kelurahan. Batas desa di sekitarnya ikut tampil sebagai konteks.' },
+  { icon: 'pin', title: 'Wilayah bertingkat', text: `Pilih provinsi, kabupaten/kota, lalu desa atau kelurahan. Cari desa apa pun di seluruh Indonesia, dari ${FMT_KABKOTA} kabupaten/kota dan ${FMT_DESA} desa dan kelurahan. Batas desa di sekitarnya ikut tampil sebagai konteks.` },
   { icon: 'file', title: 'Lembar peta otomatis', text: 'Judul, arah utara, skala, legenda, dan metadata tersusun mengikuti wilayah yang Anda pilih.' },
   { icon: 'layers', title: 'Banyak peta dasar', text: 'Citra satelit, peta terang, mode gelap, jalan, dan topografi. Carto tersedia bila API key gratisnya diisi.' },
   { icon: 'image', title: 'Titik AOI dan foto', text: 'Tandai lokasi, tempel foto lapangan dengan keterangannya, lalu hubungkan dengan garis penunjuk yang bisa digeser.' },
@@ -1152,6 +1158,7 @@ const PLANS = [
 
 const SPECS = [
   { k: 'Batas wilayah', v: 'Batas administrasi desa/kelurahan dari Badan Informasi Geospasial (BIG).' },
+  { k: 'Cakupan data', v: `Sabang sampai Merauke: 38 provinsi, ${FMT_KABKOTA} kabupaten/kota, dan ${FMT_DESA} desa/kelurahan.` },
   { k: 'Penyimpanan data', v: 'Google Earth Engine (GEE).' },
   { k: 'Peta dasar', v: 'Esri (citra, jalan, topografi, kanvas abu-abu), OpenStreetMap, OpenTopoMap, serta Carto (Positron, Voyager, Dark Matter).' },
   { k: 'Penggambaran peta', v: 'MapLibre GL JS. Luas dan batas tampilan dihitung dengan Turf.js.' },
@@ -1165,6 +1172,7 @@ const FAQS = [
   { q: 'Apakah titik AOI dan foto saya tersimpan?', a: 'Tidak. Titik, foto, dan pengaturan hanya ada di browser selama halaman terbuka. Ekspor ke PNG atau PDF sebelum menutup atau memuat ulang halaman.' },
   { q: 'Seberapa akurat skala pada peta?', a: 'Skala dihitung dari zoom dan lintang peta dengan asumsi layar 96 DPI. Ukuran akhir di kertas bergantung pada hasil ekspor dan pengaturan cetak.' },
   { q: 'Dari mana data batas desa berasal?', a: 'Dari Badan Informasi Geospasial (BIG), disimpan di GEE dan disajikan lewat server API.' },
+  { q: 'Berapa banyak wilayah yang tersedia?', a: `Tersedia ${FMT_KABKOTA} kabupaten/kota dan ${FMT_DESA} desa/kelurahan di seluruh Indonesia.` },
   { q: 'Daftar provinsi tidak muncul. Apa yang harus dilakukan?', a: 'Aplikasi mengambil data wilayah dari server API. Pastikan internet anda berjalan lancar, lalu tekan coba lagi atau refresh browser anda.' },
   { q: 'Format apa saja yang bisa diunduh?', a: 'PNG resolusi tinggi dan PDF A4 lanskap.' },
   { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}. Semakin besar paketnya, semakin murah harga per kredit.` },
@@ -3095,6 +3103,8 @@ useEffect(() => {
                 </button>
               </div>
               <ul className="gl-hero__facts">
+                <li><Icon name="check" size={16} /> Sabang sampai Merauke, 38 provinsi</li>
+                <li><Icon name="check" size={16} /> Cari desa apa pun dari {RINGKAS_DESA} desa dan kelurahan</li>
                 <li><Icon name="check" size={16} /> Koordinat WGS 84</li>
                 <li><Icon name="check" size={16} /> {AVAILABLE_KEYS.length} pilihan peta dasar</li>
                 <li><Icon name="check" size={16} /> PNG dan PDF A4</li>
@@ -3111,6 +3121,8 @@ useEffect(() => {
                 <p className="gl-lead">Seluruh proses berjalan di browser: dari memilih wilayah, mengatur simbologi, menambahkan foto lapangan, sampai mengunduh hasilnya. </p>
               </div>
               <dl className="gl-facts">
+                <div><dt>Cakupan</dt><dd>Sabang sampai Merauke, 38 provinsi</dd></div>
+                <div><dt>Yang bisa dicari</dt><dd>{RINGKAS_KABKOTA} kabupaten/kota, {RINGKAS_DESA} desa dan kelurahan</dd></div>
                 <div><dt>Koordinat</dt><dd>Geografis WGS 84</dd></div>
                 <div><dt>Peta dasar</dt><dd>{AVAILABLE_KEYS.length} pilihan</dd></div>
                 <div><dt>Skala</dt><dd>Otomatis dari zoom peta</dd></div>
