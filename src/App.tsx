@@ -7,10 +7,12 @@ import { useHomeMotion, useHeroMap } from './motion';
 import { useHomeFx } from './Homefx';
 import { UserCircle} from 'lucide-react';
 import { SiteFooter } from './SiteFooter';
-import { useAuth, AuthModal, AccountModal, apiFetch, PAKET_KREDIT, hemat, rupiah, linkWaPaket } from './auth';
+import { useAuth, AuthModal, AccountModal, apiFetch, PAKET_KREDIT, hemat, rupiah, linkWaPaket, PAID_FEATURES_ENABLED } from './auth';
 maplibregl.setWorkerUrl(workerUrl);
 
 const API= import.meta.env.VITE_API_URL || "http://localhost:8080";
+/** Ubah menjadi `true` untuk mengaktifkan kembali layer Google Earth Engine (Elevasi, NDWI, NDVI, Bangunan, Sungai, Jalan). */
+const GEE_LAYERS_ENABLED = false;
 
 export interface AoiItem {
   id: string;
@@ -1175,10 +1177,12 @@ const FAQS = [
   { q: 'Berapa banyak wilayah yang tersedia?', a: `Tersedia ${FMT_KABKOTA} kabupaten/kota dan ${FMT_DESA} desa/kelurahan di seluruh Indonesia.` },
   { q: 'Daftar provinsi tidak muncul. Apa yang harus dilakukan?', a: 'Aplikasi mengambil data wilayah dari server API. Pastikan internet anda berjalan lancar, lalu tekan coba lagi atau refresh browser anda.' },
   { q: 'Format apa saja yang bisa diunduh?', a: 'PNG resolusi tinggi dan PDF A4 lanskap.' },
-  { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}. Semakin besar paketnya, semakin murah harga per kredit.` },
-  { q: 'Bagaimana cara membeli kredit?', a: 'Pilih paket di halaman ini atau di dalam akun Anda. Chat WhatsApp ke admin terbuka dengan pesan pesanan yang sudah terisi. Setelah pembayaran dikonfirmasi, admin menambahkan kredit ke akun Anda.' },
-  { q: 'Apa yang dihitung sebagai satu kredit?', a: 'Satu kali ekspor PNG atau PDF A4 dari satu lembar peta.' },
-  { q: 'Apakah kredit bisa kedaluwarsa?', a: 'Kredit berlaku 12 bulan sejak tanggal pembelian.' }
+  ...(PAID_FEATURES_ENABLED ? [
+    { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}. Semakin besar paketnya, semakin murah harga per kredit.` },
+    { q: 'Bagaimana cara membeli kredit?', a: 'Pilih paket di halaman ini atau di dalam akun Anda. Chat WhatsApp ke admin terbuka dengan pesan pesanan yang sudah terisi. Setelah pembayaran dikonfirmasi, admin menambahkan kredit ke akun Anda.' },
+    { q: 'Apa yang dihitung sebagai satu kredit?', a: 'Satu kali ekspor PNG atau PDF A4 dari satu lembar peta.' },
+    { q: 'Apakah kredit bisa kedaluwarsa?', a: 'Kredit berlaku 12 bulan sejak tanggal pembelian.' }
+  ] : [])
 ];
 
 // ===================== STYLESHEET =====================
@@ -2594,6 +2598,7 @@ useEffect(() => {
   // Gerbang kredit: dicek setiap user mengklik dropdown provinsi. Kredit TIDAK dipotong di sini
   // (pemotongan hanya terjadi saat ekspor). Admin selalu lolos.
   const cekKreditProvinsi = async (): Promise<boolean> => {
+    if (!PAID_FEATURES_ENABLED) return true;
     try {
       const res = await apiFetch('/api/me');
       if (res.ok) {
@@ -3062,7 +3067,7 @@ useEffect(() => {
             <nav className={`gl-nav__links ${navOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
               <button type="button" className="gl-link" onClick={() => goTo('fitur')}>Fitur</button>
               <button type="button" className="gl-link" onClick={() => goTo('cara-kerja')}>Cara kerja</button>
-              <button type="button" className="gl-link" onClick={() => goTo('harga')}>Harga</button>
+              {PAID_FEATURES_ENABLED && <button type="button" className="gl-link" onClick={() => goTo('harga')}>Harga</button>}
               <button type="button" className="gl-link" onClick={() => goTo('metodologi')}>Metodologi</button>
               <button type="button" className="gl-link" onClick={() => goTo('faq')}>FAQ</button>
             {auth.user ? (
@@ -3179,6 +3184,7 @@ useEffect(() => {
             </div>
           </section>
 
+          {PAID_FEATURES_ENABLED && (
           <section id="harga" className="gl-sect gl-sect--tint">
             <div className="gl-wrap">
               <div className="gl-head">
@@ -3215,6 +3221,7 @@ useEffect(() => {
               </div>
             </div>
           </section>
+          )}
 
           <section id="metodologi" className="gl-sect">
             <div className="gl-wrap">
@@ -3262,7 +3269,11 @@ useEffect(() => {
               <div className="gl-side__sub">Pembuat peta administrasi, hasil tampil langsung</div>
             </div>
             <button type="button" className="gl-btn gl-btn--sm gl-credit" onClick={() => setShowAccount(true)}>
-              <Icon name="bolt" size={13} /> {auth.user?.role === 'admin' ? '∞' : auth.user?.kredit ?? 0} kredit
+              {PAID_FEATURES_ENABLED ? (
+                <><Icon name="bolt" size={13} /> {auth.user?.role === 'admin' ? '∞' : auth.user?.kredit ?? 0} kredit</>
+              ) : (
+                <><UserCircle size={15} /> {auth.user?.nama || 'Akun'}</>
+              )}
             </button>
             <button type="button" className="gl-iconbtn gl-side__close" onClick={() => setSidebarOpen(false)} aria-label="Tutup panel">
               <Icon name="x" size={18} />
@@ -3430,6 +3441,7 @@ useEffect(() => {
             </Section>
 
             {/* 4. LAYER GOOGLE EARTH ENGINE */}
+            {GEE_LAYERS_ENABLED && (
             <Section step={4} locked={!wilayahSiap} title="Layer Google Earth Engine" open={!!openSec.gee} onToggle={() => toggleSec('gee')} badge={Object.values(geeActive).some(Boolean) ? <span className="gl-badge">{Object.values(geeActive).filter(Boolean).length} aktif</span> : undefined}>
               <div className="gl-subhead">Layer (boleh lebih dari satu)</div>
               {GEE_LAYERS.map((l) => (
@@ -3449,9 +3461,10 @@ useEffect(() => {
               {geeMsg && <div className={`gl-note ${geeErr ? 'gl-note--err' : ''}`}>{geeMsg}</div>}
               <div className="gl-note">Harap tunggu sesaat saat menggunakan fitur ini.</div>
             </Section>
+            )}
 
             {/* 5. AOI */}
-            <Section step={5} locked={!wilayahSiap} title="Titik AOI dan foto" open={!!openSec.aoi} onToggle={() => toggleSec('aoi')} badge={<span className="gl-badge">{aoiList.length} titik</span>}>
+            <Section step={GEE_LAYERS_ENABLED ? 5 : 4} locked={!wilayahSiap} title="Titik AOI dan foto" open={!!openSec.aoi} onToggle={() => toggleSec('aoi')} badge={<span className="gl-badge">{aoiList.length} titik</span>}>
               <button type="button" className={`gl-btn gl-btn--block ${isAddingAoi ? 'gl-btn--danger' : 'gl-btn--primary'}`} onClick={toggleAddAoi}>
                 {isAddingAoi ? <><Icon name="x" size={16} /> Batalkan tambah titik</> : <><Icon name="plus" size={16} /> Tambah titik AOI</>}
               </button>
@@ -3637,7 +3650,7 @@ useEffect(() => {
             </Section>
 
             {/* 5. IDENTITAS */}
-            <Section step={6} locked={!wilayahSiap} title="Identitas dan judul peta" open={!!openSec.identitas} onToggle={() => toggleSec('identitas')}>
+            <Section step={GEE_LAYERS_ENABLED ? 6 : 5} locked={!wilayahSiap} title="Identitas dan judul peta" open={!!openSec.identitas} onToggle={() => toggleSec('identitas')}>
               <label className="gl-field">
                 <span className="gl-label">Judul utama</span>
                 <input type="text" className="gl-input" value={judulUtama} onChange={(e) => setJudulUtama(e.target.value)} />
@@ -3669,7 +3682,7 @@ useEffect(() => {
 
             {/* 7. LOGO & TANDA TANGAN (OPSIONAL) */}
             <Section
-              step={7}
+              step={GEE_LAYERS_ENABLED ? 7 : 6}
               locked={!wilayahSiap}
               title="Logo dan tanda tangan"
               open={!!openSec.layout}

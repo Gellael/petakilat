@@ -5,6 +5,9 @@ const API: string = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 const TOKEN_KEY = 'gl_token';
 
 // ====== ISI SESUAI KEBUTUHAN ANDA ======
+/** Ubah menjadi `true` untuk mengaktifkan kembali fitur berbayar/kredit. */
+export const PAID_FEATURES_ENABLED = false;
+
 /** Nomor WhatsApp admin (format internasional tanpa +). Kredit dibeli lewat chat ke nomor ini. */
 export const ADMIN_WA = '6283176819738';
 
@@ -416,7 +419,11 @@ const onGoogle = async () => {
           </div>
           <ul className="au-points">
             <li>* Ekspor peta PNG atau PDF tanpa watermark</li>
-            <li>* 1 kredit = 1 kali ekspor, dibeli lewat WhatsApp admin</li>
+            {PAID_FEATURES_ENABLED ? (
+              <li>* 1 kredit = 1 kali ekspor, dibeli lewat WhatsApp admin</li>
+            ) : (
+              <li>* Akses seluruh wilayah dan ekspor peta gratis</li>
+            )}
           </ul>
         </aside>
         <div className="au-panel">{body}</div>
@@ -744,17 +751,26 @@ export function AccountModal({ auth, onClose }: { auth: Auth; onClose: () => voi
               <button type="button" className="ac-close" aria-label="Tutup" onClick={onClose}>✕</button>
             </div>
           </div>
-          <div className="ac-balance">
-            <div>
-              <div className="ac-balance__label"> Saldo kredit</div>
-              <div className="ac-balance__num" aria-busy={memuat}>{memuat ? <Skel w={92} h={48} dark style={{ borderRadius: 12 }} /> : isAdmin ? '∞' : user.kredit}</div>
+          {PAID_FEATURES_ENABLED && (
+            <div className="ac-balance">
+              <div>
+                <div className="ac-balance__label"> Saldo kredit</div>
+                <div className="ac-balance__num" aria-busy={memuat}>{memuat ? <Skel w={92} h={48} dark style={{ borderRadius: 12 }} /> : isAdmin ? '∞' : user.kredit}</div>
+              </div>
+              <p>1 kredit dipakai untuk 1 kali ekspor PNG atau PDF tanpa watermark. Saldo minimal 1 kredit dibutuhkan untuk memilih wilayah.</p>
             </div>
-            <p>1 kredit dipakai untuk 1 kali ekspor PNG atau PDF tanpa watermark. Saldo minimal 1 kredit dibutuhkan untuk memilih wilayah.</p>
-          </div>
+          )}
         </div>
 
         <div className="ac-body">
-          {tab === 'kredit' ? (
+          {!PAID_FEATURES_ENABLED ? (
+            <div className="ac-note" style={{ marginTop: 0 }}>
+              <b>Akses penuh aktif</b>
+              <p style={{ margin: '6px 0 0' }}>
+                Semua fitur pemilihan wilayah dan ekspor peta PNG/PDF saat ini dapat digunakan secara gratis tanpa kredit.
+              </p>
+            </div>
+          ) : tab === 'kredit' ? (
             <>
               <div className="ac-step"><span>1</span>Pilih paket, lalu chat admin</div>
               <div className="ac-packs">

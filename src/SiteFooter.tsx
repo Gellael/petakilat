@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ADMIN_WA } from './auth';
+import { ADMIN_WA, PAID_FEATURES_ENABLED } from './auth';
 
 // ====== ISI AKUN SOSMED ANDA ======
 // Isi dengan alamat lengkap (https://...). Yang dikosongkan tidak akan ditampilkan.
@@ -131,7 +131,7 @@ export function SiteFooter({ goTo, openApp }: { goTo: (id: FooterTarget) => void
           <ul className="gf__list">
             <li><button type="button" className="gf__link" onClick={() => goTo('fitur')}>Fitur</button></li>
             <li><button type="button" className="gf__link" onClick={() => goTo('cara-kerja')}>Cara kerja</button></li>
-            <li><button type="button" className="gf__link" onClick={() => goTo('harga')}>Harga</button></li>
+            {PAID_FEATURES_ENABLED && <li><button type="button" className="gf__link" onClick={() => goTo('harga')}>Harga</button></li>}
             <li><button type="button" className="gf__link" onClick={() => goTo('metodologi')}>Metodologi</button></li>
             <li><button type="button" className="gf__link" onClick={() => goTo('faq')}>FAQ</button></li>
           </ul>
@@ -140,7 +140,11 @@ export function SiteFooter({ goTo, openApp }: { goTo: (id: FooterTarget) => void
         <div>
           <h3 className="gf__h">Bantuan</h3>
           <ul className="gf__list">
-            <li><a className="gf__link" href={`https://wa.me/${ADMIN_WA}`} target="_blank" rel="noopener noreferrer">Beli kredit lewat WhatsApp</a></li>
+            <li>
+              <a className="gf__link" href={`https://wa.me/${ADMIN_WA}`} target="_blank" rel="noopener noreferrer">
+                {PAID_FEATURES_ENABLED ? 'Beli kredit lewat WhatsApp' : 'Hubungi admin (WhatsApp)'}
+              </a>
+            </li>
             {SOSMED.email && <li><a className="gf__link" href={`mailto:${SOSMED.email}`}>{SOSMED.email}</a></li>}
           </ul>
           <button type="button" className="gf__cta" onClick={openApp}>Buka aplikasi</button>
