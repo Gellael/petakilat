@@ -69,7 +69,6 @@ export default function App() {
     lokasi: true, custom: false, dasar: false, simbol: false, gee: false, aoi: false, identitas: false, layout: false,
   });
   const toggleSec = (k: string) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
-  const [lokasiMode, setLokasiMode] = useState<'wilayah' | 'upload'>('wilayah');
 
   // --- LAYER KUSTOM (SHP / GEOJSON) ---
   const [customLayers, setCustomLayers] = useState<CustomLayerItem[]>([]);
@@ -837,35 +836,16 @@ export default function App() {
             {auth.loading ? <SideSkeleton /> : (
               <>
                 <Section step={1} title="Lokasi wilayah" open={!!openSec.lokasi} onToggle={() => toggleSec('lokasi')}>
-                  <div className="gl-tone">
-                    <button type="button" className={lokasiMode === 'wilayah' ? 'is-on' : ''} onClick={() => setLokasiMode('wilayah')}>Wilayah Indonesia</button>
-                    <button type="button" className={lokasiMode === 'upload' ? 'is-on' : ''} onClick={() => setLokasiMode('upload')}>Upload SHP / GeoJSON</button>
-                  </div>
-
-                  {lokasiMode === 'wilayah' ? (
-                    <>
-                      {apiError && (
-                        <div className="gl-note gl-note--err">
-                          <span>{apiError}</span>
-                          <button type="button" className="gl-btn gl-btn--sm" onClick={loadProvinsi}><Icon name="rotate" size={14} /> Coba lagi</button>
-                        </div>
-                      )}
-                      <SearchSelect label="Provinsi" value={selectedProv} options={listProvinsi} loading={loadingProv} placeholder="Pilih provinsi" onChange={handleSelectProvinsi} onBeforeOpen={cekKreditProvinsi} />
-                      <SearchSelect label="Kabupaten / kota" value={selectedKab} options={listKabupaten} loading={loadingKabList} disabled={!selectedProv} placeholder={selectedProv ? 'Pilih kabupaten / kota' : 'Pilih provinsi dahulu'} onChange={handleSelectKabupaten} />
-                      <SearchSelect label="Desa / kelurahan" value={selectedDesa} options={listDesa} loading={loadingKab} disabled={!selectedKab || loadingKab} placeholder={loadingKab ? 'Memuat data desa...' : selectedKab ? 'Pilih desa / kelurahan' : 'Pilih kabupaten dahulu'} onChange={handleSelectDesa} />
-                    </>
-                  ) : (
-                    <>
-                      <label className="gl-btn gl-btn--primary gl-btn--block" style={{ cursor: customBusy ? 'wait' : 'pointer' }}>
-                        <Icon name="upload" size={15} /> {customBusy ? 'Memproses file...' : 'Pilih file .zip (SHP) atau .geojson'}
-                        <input type="file" accept=".zip,.geojson,.json,.shp" multiple disabled={customBusy} style={{ display: 'none' }} onChange={(e) => { handleUploadCustomFile(e.target.files); e.target.value = ''; }} />
-                      </label>
-                      <div className="gl-note">Untuk Shapefile, kompres menjadi <code>.zip</code> berisi <code>.shp</code>, <code>.dbf</code>, <code>.shx</code>, dan <code>.prj</code> (WGS84 / EPSG:4326). Semua diproses di browser.</div>
-                      {customErr && <div className="gl-note gl-note--err">{customErr}</div>}
-                      {customWarn && <div className="gl-note gl-note--warn">{customWarn}</div>}
-                      {customLayers.length > 0 && <div className="gl-note">{customLayers.length} layer dimuat. Atur warna, kategori atribut, dan legenda di <b>Layer SHP / GeoJSON</b>.</div>}
-                    </>
+                  {apiError && (
+                    <div className="gl-note gl-note--err">
+                      <span>{apiError}</span>
+                      <button type="button" className="gl-btn gl-btn--sm" onClick={loadProvinsi}><Icon name="rotate" size={14} /> Coba lagi</button>
+                    </div>
                   )}
+                  <SearchSelect label="Provinsi" value={selectedProv} options={listProvinsi} loading={loadingProv} placeholder="Pilih provinsi" onChange={handleSelectProvinsi} onBeforeOpen={cekKreditProvinsi} />
+                  <SearchSelect label="Kabupaten / kota" value={selectedKab} options={listKabupaten} loading={loadingKabList} disabled={!selectedProv} placeholder={selectedProv ? 'Pilih kabupaten / kota' : 'Pilih provinsi dahulu'} onChange={handleSelectKabupaten} />
+                  <SearchSelect label="Desa / kelurahan" value={selectedDesa} options={listDesa} loading={loadingKab} disabled={!selectedKab || loadingKab} placeholder={loadingKab ? 'Memuat data desa...' : selectedKab ? 'Pilih desa / kelurahan' : 'Pilih kabupaten dahulu'} onChange={handleSelectDesa} />
+                  <div className="gl-note">Punya file SHP (<code>.zip</code>) atau GeoJSON sendiri? Bisa langsung diunggah di langkah <b>4. Layer SHP / GeoJSON</b> tanpa memilih desa.</div>
                 </Section>
 
                 <Section step={2} locked={!wilayahSiap} title="Peta dasar" open={!!openSec.dasar} onToggle={() => toggleSec('dasar')}>
