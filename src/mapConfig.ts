@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
+import geosianaData from './geosianaIcons.json';
 
 export const API = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 /** Ubah menjadi `false` untuk menonaktifkan layer Google Earth Engine. */
@@ -44,27 +45,37 @@ export const COMPASS_CHOICES: { key: CompassStyle; name: string }[] = [
   { key: 'none', name: 'Tanpa arah' },
 ];
 
-export const AOI_ICONS: { id: string; label: string; legacy: string[]; svg: string }[] = [
-  { id: 'titik', label: 'Titik Lokasi', legacy: ['📍'], svg: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>' },
-  { id: 'foto', label: 'Titik Foto / Dokumentasi', legacy: ['📷'], svg: '<path d="M3.5 8h3.2l1.6-2.4h7.4L17.3 8h3.2v11.5h-17z"/><circle cx="12" cy="13.4" r="3.6"/>' },
-  { id: 'kesehatan', label: 'Fasilitas Kesehatan', legacy: ['🏥'], svg: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>' },
-  { id: 'pendidikan', label: 'Fasilitas Pendidikan', legacy: ['🏫'], svg: '<path d="M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 0-2.5-2.5h-6z"/><path d="M20.5 5.5h-6A2.5 2.5 0 0 0 12 8v12a2.5 2.5 0 0 1 2.5-2.5h6z"/>' },
-  { id: 'bangunan', label: 'Bangunan / Konstruksi', legacy: ['🏗️'], svg: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5.5h4V20"/>' },
-  { id: 'peringatan', label: 'Peringatan / Masalah', legacy: ['⚠️'], svg: '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/>' },
-  { id: 'air', label: 'Badan Air / Sungai', legacy: ['🌊'], svg: '<path d="M3 8.5c2.4-2 4.6-2 6 0s3.6 2 6 0 4.6-2 6 0"/><path d="M3 13.5c2.4-2 4.6-2 6 0s3.6 2 6 0 4.6-2 6 0"/><path d="M3 18.5c2.4-2 4.6-2 6 0s3.6 2 6 0 4.6-2 6 0"/>' },
-  { id: 'vegetasi', label: 'Vegetasi / Lahan Hijau', legacy: ['🌿'], svg: '<path d="M5 19.5C5 11 10.5 5 20 4.5c0 9.5-5.5 15-14 15"/><path d="M5 19.5 14 10.5"/>' },
-  { id: 'jalan', label: 'Jalan / Infrastruktur', legacy: ['🛣️'], svg: '<path d="M8.5 3 5 21"/><path d="M15.5 3 19 21"/><path d="M12 5v3.5"/><path d="M12 11v3"/><path d="M12 16.5V20"/>' },
-  { id: 'bendera', label: 'Titik Penting', legacy: ['⭐'], svg: '<path d="M6 21V3.5"/><path d="M6 4.5h12l-2.6 4 2.6 4H6"/>' },
-  { id: 'patok', label: 'Patok / Titik Ukur', legacy: ['🔴'], svg: '<rect x="4.5" y="4.5" width="15" height="15" rx="1.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>' },
-  { id: 'polos', label: 'Titik Polos', legacy: ['🔵'], svg: '<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/>' },
+export type GeosianaPack = 'default' | 'forestry' | 'extra' | 'animal';
+
+export const AOI_PACKS: { key: GeosianaPack; label: string }[] = [
+  { key: 'default', label: 'Umum' },
+  { key: 'forestry', label: 'Kehutanan' },
+  { key: 'extra', label: 'Ekstra' },
+  { key: 'animal', label: 'Satwa' },
 ];
-export const DEFAULT_AOI_ICON = 'titik';
+
+export interface AoiIconDef {
+  id: string;
+  label: string;
+  pack: GeosianaPack;
+  d: string;
+}
+
+export const AOI_ICONS: AoiIconDef[] = AOI_PACKS.flatMap((p) =>
+  (geosianaData[p.key] as { id: string; d: string }[]).map((it, idx) => ({
+    id: it.id,
+    label: `${p.label} #${idx + 1}`,
+    pack: p.key,
+    d: it.d,
+  }))
+);
+export const DEFAULT_AOI_ICON = AOI_ICONS[0]?.id || 'default-21';
 
 export const resolveAoiIcon = (value?: string) =>
-  AOI_ICONS.find((ic) => ic.id === value || ic.legacy.includes(value || '')) || AOI_ICONS[0];
+  AOI_ICONS.find((ic) => ic.id === value) || AOI_ICONS[0];
 
-export const aoiGlyphSvg = (value: string | undefined, px: number, strokeWidth = 2) =>
-  `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;">${resolveAoiIcon(value).svg}</svg>`;
+export const aoiGlyphSvg = (value: string | undefined, px: number, _strokeWidth = 2) =>
+  `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;"><path d="${resolveAoiIcon(value).d}"/></svg>`;
 
 export const CARTO_KEY: string = ((import.meta as any).env?.VITE_CARTO_KEY as string | undefined) || '';
 

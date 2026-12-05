@@ -1,4 +1,5 @@
-import { AOI_ICONS, type AoiItem, LINE_TONES, hasBend, readIconFile, resolveAoiIcon, toneOf } from '../mapConfig';
+import { useState } from 'react';
+import { AOI_ICONS, AOI_PACKS, type AoiItem, type GeosianaPack, LINE_TONES, hasBend, readIconFile, resolveAoiIcon, toneOf } from '../mapConfig';
 import { AoiGlyph, ColorField, Icon, LegendSymbol, Section, Toggle } from './UiPrimitives';
 
 interface Props {
@@ -19,6 +20,8 @@ export function AoiSection({
   step, locked, open, onToggle, aoiList, isAddingAoi,
   selectedAoiId, setSelectedAoiId, onToggleAddAoi, onPatchAoi, onRemoveAoi,
 }: Props) {
+  const [packTab, setPackTab] = useState<GeosianaPack>('default');
+  const shownIcons = AOI_ICONS.filter((ic) => ic.pack === packTab);
   return (
     <Section step={step} locked={locked} title="Titik AOI dan foto" open={open} onToggle={onToggle} badge={<span className="gl-badge">{aoiList.length} titik</span>}>
       <button type="button" className={`gl-btn gl-btn--block ${isAddingAoi ? 'gl-btn--danger' : 'gl-btn--primary'}`} onClick={onToggleAddAoi}>
@@ -55,9 +58,16 @@ export function AoiSection({
                   </label>
 
                   <div className="gl-field">
-                    <span className="gl-label">Ikon</span>
+                    <span className="gl-label">Ikon Geosiana ({shownIcons.length})</span>
+                    <div className="gl-packtabs" role="tablist" aria-label="Kategori ikon">
+                      {AOI_PACKS.map((p) => (
+                        <button key={p.key} type="button" role="tab" aria-selected={packTab === p.key} className={packTab === p.key ? 'is-on' : ''} onClick={() => setPackTab(p.key)}>
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="gl-icons">
-                      {AOI_ICONS.map((ic) => {
+                      {shownIcons.map((ic) => {
                         const on = !aoi.iconImageUrl && resolveAoiIcon(aoi.icon).id === ic.id;
                         return (
                           <button

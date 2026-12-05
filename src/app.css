@@ -126,7 +126,10 @@
 .gl-aoi__chip{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px;flex-shrink:0;color:#fff}
 .gl-aoi__name{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gl-aoi__body{display:flex;flex-direction:column;gap:14px;padding:12px;border-top:1px solid var(--line-2)}
-.gl-icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.gl-packtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
+.gl-packtabs button{height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;cursor:pointer}
+.gl-packtabs button.is-on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-d)}
+.gl-icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:210px;overflow-y:auto;padding-right:2px}
 .gl-icons button{display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s}
 .gl-icons button:hover{background:var(--line-2)}
 .gl-icons button.is-on{border-width:2px}
