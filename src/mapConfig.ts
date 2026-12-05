@@ -3,8 +3,8 @@ import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
 
 export const API = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-/** Ubah menjadi `true` untuk mengaktifkan kembali layer Google Earth Engine (Elevasi, NDWI, NDVI, Bangunan, Sungai, Jalan). */
-export const GEE_LAYERS_ENABLED = false;
+/** Ubah menjadi `false` untuk menonaktifkan layer Google Earth Engine. */
+export const GEE_LAYERS_ENABLED = true;
 
 export interface AoiItem {
   id: string;
@@ -263,22 +263,34 @@ export const runWhenReady = (map: maplibregl.Map, fn: () => void) => {
   try { fn(); } catch { map.once('load', fn); }
 };
 
-export const GEE_LAYERS: { key: string; label: string }[] = [
-  { key: 'elevation', label: 'Elevasi (SRTM)' },
-  { key: 'ndwi', label: 'NDWI (indeks air)' },
-  { key: 'ndvi', label: 'NDVI (vegetasi)' },
-  { key: 'bangunan', label: 'Bangunan' },
-  { key: 'sungai', label: 'Aliran air (garis)' },
-  { key: 'jalan', label: 'Jalan (garis)' },
+export const GEE_GROUPS = ['Infrastruktur & Lahan', 'Fasilitas & Toponimi', 'Fisik & Alam'] as const;
+
+export const GEE_LAYERS: { key: string; label: string; group: (typeof GEE_GROUPS)[number] }[] = [
+  { key: 'landuse', label: 'Penggunaan lahan', group: 'Infrastruktur & Lahan' },
+  { key: 'natural', label: 'Alam & bentang alam', group: 'Fisik & Alam' },
+  { key: 'sungai', label: 'Danau & aliran sungai', group: 'Fisik & Alam' },
+  { key: 'bangunan', label: 'Bangunan / pemukiman', group: 'Infrastruktur & Lahan' },
+  { key: 'jalan', label: 'Jalan detail', group: 'Infrastruktur & Lahan' },
+  { key: 'railways', label: 'Rel kereta api', group: 'Infrastruktur & Lahan' },
+  { key: 'pois', label: 'Fasilitas umum & POI', group: 'Fasilitas & Toponimi' },
+  { key: 'pofw', label: 'Sarana ibadah', group: 'Fasilitas & Toponimi' },
+  { key: 'traffic', label: 'SPBU & lalu lintas', group: 'Fasilitas & Toponimi' },
+  { key: 'transport', label: 'Bandara, terminal & pelabuhan', group: 'Fasilitas & Toponimi' },
+  { key: 'places', label: 'Toponimi & batas pulau', group: 'Fasilitas & Toponimi' },
 ];
 
 export const GEE_LEGEND: Record<string, { label: string; box: CSSProperties }> = {
-  elevation: { label: 'Elevasi (SRTM)', box: { background: 'linear-gradient(90deg,#006633,#E5FFCC,#662A00,#F5F5F5)', border: '1px solid #475569' } },
-  ndwi: { label: 'NDWI (indeks air)', box: { background: 'linear-gradient(90deg,#ffffff,#9ecae1,#3182bd,#08306b)', border: '1px solid #475569' } },
-  ndvi: { label: 'NDVI (vegetasi)', box: { background: 'linear-gradient(90deg,#ffffff,#ffffb2,#a1d99b,#006d2c)', border: '1px solid #475569' } },
-  bangunan: { label: 'Bangunan (Google Open Buildings)', box: { backgroundColor: 'rgba(234,88,12,0.6)', border: '1px solid #7c2d12' } },
-  sungai: { label: 'Aliran air', box: { height: '0px', borderTop: '2px solid #2563eb' } },
-  jalan: { label: 'Jalan', box: { height: '0px', borderTop: '2px solid #334155' } },
+  landuse: { label: 'Penggunaan lahan', box: { backgroundColor: 'rgba(34,197,94,0.35)', border: '1px solid #15803d' } },
+  natural: { label: 'Alam & bentang alam', box: { backgroundColor: 'rgba(16,185,129,0.4)', border: '1px solid #047857' } },
+  sungai: { label: 'Danau & aliran sungai', box: { backgroundColor: 'rgba(59,130,246,0.5)', border: '1px solid #1d4ed8' } },
+  bangunan: { label: 'Bangunan / pemukiman', box: { backgroundColor: 'rgba(234,88,12,0.6)', border: '1px solid #7c2d12' } },
+  jalan: { label: 'Jalan detail', box: { height: '0px', borderTop: '2px solid #334155' } },
+  railways: { label: 'Rel kereta api', box: { height: '0px', borderTop: '2px dashed #1e293b' } },
+  pois: { label: 'Fasilitas umum & POI', box: { backgroundColor: 'rgba(245,158,11,0.5)', border: '1px solid #b45309' } },
+  pofw: { label: 'Sarana ibadah', box: { backgroundColor: 'rgba(139,92,246,0.5)', border: '1px solid #6d28d9' } },
+  traffic: { label: 'SPBU & lalu lintas', box: { backgroundColor: 'rgba(239,68,68,0.5)', border: '1px solid #b91c1c' } },
+  transport: { label: 'Bandara, terminal & pelabuhan', box: { backgroundColor: 'rgba(20,184,166,0.5)', border: '1px solid #0f766e' } },
+  places: { label: 'Toponimi & batas pulau', box: { backgroundColor: '#eab308', border: '1px solid #0f172a', borderRadius: '50%', width: '10px', margin: '0 4px' } },
 };
 
 export const geeSrcId = (key: string) => `gee-src-${key}`;

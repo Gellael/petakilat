@@ -221,7 +221,7 @@ export function MapSheet(p: Props) {
                   </div>
                 )}
                 {Object.values(p.geeActive).some(Boolean) && (
-                  <div style={{ fontSize: '7px', color: '#64748b', lineHeight: 1.3 }}>Data: Google Earth Engine (SRTM, Sentinel-2, Open Buildings, HydroSHEDS, GRIP4)</div>
+                  <div style={{ fontSize: '7px', color: '#64748b', lineHeight: 1.3 }}>Data: Google Earth Engine (OSM Indonesia)</div>
                 )}
               </div>
             </Panel>

@@ -14,7 +14,7 @@ import {
 import {
   API, type AoiItem, AVAILABLE_KEYS, BASEMAP_GROUPS, BASEMAP_TILES, BASE_LAYER, BASE_SRC,
   CALLOUT_FRAME_CSS, CARTO_KEY, COMPASS_CHOICES, type CompassStyle, DEFAULT_AOI_ICON,
-  DEFAULT_INSET_BASEMAP, DIM_LAYER, EMPTY_FC, GEE_LAYERS, GEE_LAYERS_ENABLED,
+  DEFAULT_INSET_BASEMAP, DIM_LAYER, EMPTY_FC, GEE_GROUPS, GEE_LAYERS, GEE_LAYERS_ENABLED,
   INSET_CHOICES, INSET_SYNC, LINE_TONES, type Penandatangan, SHEET_H, SHEET_W,
   addGeeLayer, bendHandlePos, buildCalloutHtml, buildPinHtml, escapeHtml, expandBbox,
   geeLayerId, getFeatureName, hasBend, hasCallout, isBasemapAvailable, leaderCoords,
@@ -971,8 +971,14 @@ export default function App() {
 
                 {GEE_LAYERS_ENABLED && (
                   <Section step={5} locked={!wilayahSiap} title="Layer Google Earth Engine" open={!!openSec.gee} onToggle={() => toggleSec('gee')} badge={Object.values(geeActive).some(Boolean) ? <span className="gl-badge">{Object.values(geeActive).filter(Boolean).length} aktif</span> : undefined}>
-                    <div className="gl-subhead">Layer (boleh lebih dari satu)</div>
-                    {GEE_LAYERS.map((l) => <Toggle key={l.key} label={geeLoading[l.key] ? `${l.label} (memuat...)` : l.label} checked={!!geeActive[l.key]} onChange={(v) => toggleGeeLayer(l.key, v)} />)}
+                    {GEE_GROUPS.map((grp) => (
+                      <div key={grp} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div className="gl-subhead">{grp}</div>
+                        {GEE_LAYERS.filter((l) => l.group === grp).map((l) => (
+                          <Toggle key={l.key} label={geeLoading[l.key] ? `${l.label} (memuat...)` : l.label} checked={!!geeActive[l.key]} onChange={(v) => toggleGeeLayer(l.key, v)} />
+                        ))}
+                      </div>
+                    ))}
                     <div className="gl-divider" />
                     <Toggle label="Tampilkan hanya di dalam batas desa" checked={geeMask} onChange={setGeeMask} />
                     <RangeField label="Opasitas layer" value={geeOpacity} min={0.1} max={1} step={0.05} display={`${Math.round(geeOpacity * 100)}%`} onChange={setGeeOpacity} />
