@@ -5,7 +5,7 @@ import {
   type AoiItem, BASEMAP_TILES, type CompassStyle, GEE_LAYERS, GEE_LEGEND,
   type Penandatangan, SHEET_FONT, SHEET_H, SHEET_MONO, SHEET_SANS, SHEET_W, legendName,
 } from '../mapConfig';
-import { CompassRose, LegendSymbol, Panel, previewWatermarkBg } from './UiPrimitives';
+import { CompassRose, LegendSymbol, Panel } from './UiPrimitives';
 
 function CustomLegendSwatch({ lyr, color }: { lyr: CustomLayerItem; color: string }) {
   if (lyr.geomKind === 'line') {
@@ -84,17 +84,6 @@ export function MapSheet(p: Props) {
             boxSizing: 'border-box', position: 'relative', color: '#000000', fontFamily: SHEET_FONT,
           }}
         >
-          {p.user && p.user.role !== 'admin' && (
-            <div
-              data-export-hide="true"
-              aria-hidden="true"
-              style={{
-                position: 'absolute', inset: 0, zIndex: 60, pointerEvents: 'none', userSelect: 'none',
-                backgroundImage: previewWatermarkBg(p.user.email), backgroundRepeat: 'repeat',
-              }}
-            />
-          )}
-
           {/* JENDELA PETA */}
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', borderRight: '2.5px solid #000', boxSizing: 'border-box', padding: '8px', position: 'relative', backgroundColor: '#ffffff' }}>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', border: '1.5px solid #000', boxSizing: 'border-box', position: 'relative' }}>
