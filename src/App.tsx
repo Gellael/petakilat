@@ -15,10 +15,10 @@ import {
   API, type AoiItem, AVAILABLE_KEYS, BASEMAP_GROUPS, BASEMAP_TILES, BASE_LAYER, BASE_SRC,
   CALLOUT_FRAME_CSS, CARTO_KEY, COMPASS_CHOICES, type CompassStyle, DEFAULT_AOI_ICON,
   DEFAULT_INSET_BASEMAP, DIM_LAYER, EMPTY_FC, GEE_GROUPS, GEE_LAYERS, GEE_LAYERS_ENABLED,
-  INSET_CHOICES, INSET_SYNC, LINE_TONES, type Penandatangan, SHEET_H, SHEET_W,
+  INSET_CHOICES, INSET_SYNC, LAYOUT_CHOICES, LINE_TONES, type LayoutMode, type Penandatangan,
   addGeeLayer, bendHandlePos, buildCalloutHtml, buildPinHtml, escapeHtml, expandBbox,
   geeLayerId, getFeatureName, hasBend, hasCallout, isBasemapAvailable, leaderCoords,
-  rasterSource, readIconFile, removeGeeLayer, runWhenReady, swapBasemap, toDMS, toneOf,
+  rasterSource, readIconFile, removeGeeLayer, runWhenReady, sheetSize, swapBasemap, toDMS, toneOf,
   updateDimMask,
 } from './mapConfig';
 import { EXPORT_DPI_OPTIONS, canvasToPngBlob, ensureScript, renderSheetCanvas } from './mapExport';
@@ -88,12 +88,22 @@ export default function App() {
   const [sheetScale, setSheetScale] = useState(1);
 
   // --- IDENTITAS & LAYOUT ---
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('landscape');
+  const [bigFaceMode, setBigFaceMode] = useState(false);
+  const layoutModeRef = useRef(layoutMode); layoutModeRef.current = layoutMode;
+  const { w: activeSheetW, h: activeSheetH, pdfOrient } = sheetSize(layoutMode);
   const [judulUtama, setJudulUtama] = useState('PETA ADMINISTRASI DESA');
   const [namaWilayahJudul, setNamaWilayahJudul] = useState('');
   const [subJudul, setSubJudul] = useState('KABUPATEN BENGKULU UTARA - PROVINSI BENGKULU');
   const [sumberData, setSumberData] = useState('Badan Informasi Geospasial (BIG) & WebGIS');
   const [pembuatPeta, setPembuatPeta] = useState('Laboratorium SIG & Informatika');
   const [tahunPeta, setTahunPeta] = useState('2026');
+  const [nomorLembar, setNomorLembar] = useState('1101-01');
+  const [edisiPeta, setEdisiPeta] = useState('Edisi 1 - 2026');
+  const [alamatInstansi, setAlamatInstansi] = useState('');
+  const [riwayatPeta, setRiwayatPeta] = useState('Kompilasi Batas Desa BIG 1:10.000');
+  const [catatanPeta, setCatatanPeta] = useState('');
+  const [hakCipta, setHakCipta] = useState(true);
   const [logoInstansi, setLogoInstansi] = useState('');
   const [logoMitra, setLogoMitra] = useState('');
   const [showTtd, setShowTtd] = useState(false);
@@ -292,14 +302,18 @@ export default function App() {
   }, [selectedDesa, geeMask]);
 
   useEffect(() => {
-    updateDimMask(mapInstance.current, selectedFeatureRef.current, dimOn, dimLevel);
+    const tone = (BASEMAP_TILES[basemapKey] || BASEMAP_TILES.citra).tone;
+    const maskOn = dimOn || bigFaceMode;
+    const maskLevel = dimOn ? dimLevel : 0.5;
+    const maskColor = dimOn ? '#000000' : (tone === 'dark' ? '#0f172a' : '#ffffff');
+    updateDimMask(mapInstance.current, selectedFeatureRef.current, maskOn, maskLevel, maskColor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dimOn, selectedDesa]);
+  }, [dimOn, bigFaceMode, basemapKey, selectedDesa]);
 
   useEffect(() => {
     const map = mapInstance.current;
-    if (map && map.getLayer(DIM_LAYER)) map.setPaintProperty(DIM_LAYER, 'fill-opacity', dimLevel);
-  }, [dimLevel]);
+    if (map && map.getLayer(DIM_LAYER)) map.setPaintProperty(DIM_LAYER, 'fill-opacity', dimOn ? dimLevel : 0.5);
+  }, [dimLevel, dimOn]);
 
   // --- METRIK PETA ---
   const updateMapMetrics = (map: maplibregl.Map) => {
@@ -416,13 +430,15 @@ export default function App() {
     const calc = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
-      setSheetScale(Math.max(0.2, Number(Math.min(1, (w - (w < 640 ? 24 : 40)) / SHEET_W, (h - (w < 640 ? 24 : 40)) / SHEET_H).toFixed(3))));
+      const sz = sheetSize(layoutModeRef.current);
+      setSheetScale(Math.max(0.2, Number(Math.min(1, (w - (w < 640 ? 24 : 40)) / sz.w, (h - (w < 640 ? 24 : 40)) / sz.h).toFixed(3))));
     };
     calc();
+    const id = requestAnimationFrame(() => { mapInstance.current?.resize(); insetInstance.current?.resize(); refreshInset(); });
     const ro = new ResizeObserver(calc);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    return () => { cancelAnimationFrame(id); ro.disconnect(); };
+  }, [layoutMode]);
 
   // --- PETA INSET ---
   const refreshInset = () => {
@@ -455,7 +471,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (activePage !== 'admin-map' || !insetContainer.current || insetInstance.current) return;
+    if (activePage !== 'admin-map' || !insetContainer.current) return;
+    if (insetInstance.current && insetInstance.current.getContainer() === insetContainer.current) return;
+    insetReadyRef.current = false;
+    try { insetInstance.current?.remove(); } catch {}
+    insetInstance.current = null;
     const inset = new maplibregl.Map({
       container: insetContainer.current,
       style: { version: 8, sources: { [BASE_SRC]: rasterSource(insetKeyRef.current) }, layers: [{ id: BASE_LAYER, type: 'raster', source: BASE_SRC }] },
@@ -473,7 +493,7 @@ export default function App() {
       refreshInset();
     });
     insetInstance.current = inset;
-  }, [activePage]);
+  }, [activePage, layoutMode]);
 
   useEffect(() => { refreshInset(); }, [listDesa, selectedDesa, selectedKab, fillColor, strokeColor, activePage, showInsetContext]);
   useEffect(() => {
@@ -484,12 +504,16 @@ export default function App() {
   useEffect(() => {
     const map = mapInstance.current;
     if (!map) return;
-    if (map.getLayer('selected-desa-layer')) { map.setPaintProperty('selected-desa-layer', 'fill-color', fillColor); map.setPaintProperty('selected-desa-layer', 'fill-opacity', Number(opacityVal)); }
+    if (map.getLayer('selected-desa-layer')) { map.setPaintProperty('selected-desa-layer', 'fill-color', fillColor); map.setPaintProperty('selected-desa-layer', 'fill-opacity', bigFaceMode ? 0 : Number(opacityVal)); }
     if (map.getLayer('selected-desa-outline')) { map.setPaintProperty('selected-desa-outline', 'line-color', strokeColor); map.setPaintProperty('selected-desa-outline', 'line-width', Number(strokeWidth)); }
     if (map.getLayer('neighbor-desa-outline')) { map.setPaintProperty('neighbor-desa-outline', 'line-color', neighborStrokeColor); map.setLayoutProperty('neighbor-desa-outline', 'visibility', showNeighbors ? 'visible' : 'none'); }
-    if (map.getLayer('neighbor-desa-layer')) map.setLayoutProperty('neighbor-desa-layer', 'visibility', showNeighbors ? 'visible' : 'none');
+    if (map.getLayer('neighbor-desa-layer')) {
+      map.setPaintProperty('neighbor-desa-layer', 'fill-color', '#64748b');
+      map.setPaintProperty('neighbor-desa-layer', 'fill-opacity', bigFaceMode ? 0 : 0.1);
+      map.setLayoutProperty('neighbor-desa-layer', 'visibility', showNeighbors ? 'visible' : 'none');
+    }
     if (labelMarkerRef.current) { const el = labelMarkerRef.current.getElement(); if (el) el.style.display = showLabels ? 'inline-flex' : 'none'; }
-  }, [fillColor, opacityVal, strokeColor, strokeWidth, showNeighbors, neighborStrokeColor, showLabels]);
+  }, [fillColor, opacityVal, strokeColor, strokeWidth, showNeighbors, neighborStrokeColor, showLabels, bigFaceMode]);
 
   useEffect(() => {
     if (mapInstance.current) syncCustomLayersToMap(mapInstance.current, customLayers);
@@ -696,7 +720,7 @@ export default function App() {
     const otherFc = turf.featureCollection(others);
     if (map.getSource('neighbor-desa-source')) (map.getSource('neighbor-desa-source') as maplibregl.GeoJSONSource).setData(otherFc);
     else map.addSource('neighbor-desa-source', { type: 'geojson', data: otherFc });
-    if (!map.getLayer('neighbor-desa-layer')) map.addLayer({ id: 'neighbor-desa-layer', type: 'fill', source: 'neighbor-desa-source', paint: { 'fill-color': '#64748b', 'fill-opacity': 0.1 } });
+    if (!map.getLayer('neighbor-desa-layer')) map.addLayer({ id: 'neighbor-desa-layer', type: 'fill', source: 'neighbor-desa-source', paint: { 'fill-color': '#64748b', 'fill-opacity': bigFaceMode ? 0 : 0.1 } });
     if (!map.getLayer('neighbor-desa-outline')) map.addLayer({ id: 'neighbor-desa-outline', type: 'line', source: 'neighbor-desa-source', paint: { 'line-color': neighborStrokeColor, 'line-width': 1.2, 'line-dasharray': [3, 2] } });
 
     const selectedFc = turf.featureCollection(matched);
@@ -704,7 +728,7 @@ export default function App() {
     else map.addSource('selected-desa-source', { type: 'geojson', data: selectedFc });
     if (map.getLayer('selected-desa-layer')) map.removeLayer('selected-desa-layer');
     if (map.getLayer('selected-desa-outline')) map.removeLayer('selected-desa-outline');
-    map.addLayer({ id: 'selected-desa-layer', type: 'fill', source: 'selected-desa-source', paint: { 'fill-color': fillColor, 'fill-opacity': Number(opacityVal) } });
+    map.addLayer({ id: 'selected-desa-layer', type: 'fill', source: 'selected-desa-source', paint: { 'fill-color': fillColor, 'fill-opacity': bigFaceMode ? 0 : Number(opacityVal) } });
     map.addLayer({ id: 'selected-desa-outline', type: 'line', source: 'selected-desa-source', paint: { 'line-color': strokeColor, 'line-width': Number(strokeWidth) } });
 
     try {
@@ -750,6 +774,7 @@ export default function App() {
     mainMap: mapInstance.current, insetMap: insetInstance.current,
     basemapKey: basemapKeyRef.current, insetKey: insetKeyRef.current,
     geeUrls: geeTileUrlRef.current, geeOpacity: geeOpacityRef.current, dpi: exportDpi,
+    sheetW: activeSheetW, sheetH: activeSheetH,
   });
 
   const handleExportPNG = async () => {
@@ -782,7 +807,7 @@ export default function App() {
       const useJpeg = exportDpi > 300;
       const imgData = useJpeg ? canvas.toDataURL('image/jpeg', 0.95) : canvas.toDataURL('image/png');
       const { jsPDF } = (window as any).jspdf;
-      const pdf = new jsPDF('l', 'mm', 'a4');
+      const pdf = new jsPDF(pdfOrient, 'mm', 'a4');
       const w = pdf.internal.pageSize.getWidth(), h = (canvas.height * w) / canvas.width;
       pdf.addImage(imgData, useJpeg ? 'JPEG' : 'PNG', 0, (pdf.internal.pageSize.getHeight() - h) / 2, w, h, undefined, 'FAST');
       pdf.save(`${exportFileBase()}-${exportDpi}dpi.pdf`);
@@ -995,6 +1020,25 @@ export default function App() {
                 />
 
                 <Section step={GEE_LAYERS_ENABLED ? 7 : 6} locked={!wilayahSiap} title="Identitas dan judul peta" open={!!openSec.identitas} onToggle={() => toggleSec('identitas')}>
+                  <div className="gl-bmgroup">
+                    <div className="gl-subhead">Tata letak lembar peta</div>
+                    <div className="gl-scaleopts" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} role="group" aria-label="Tata letak lembar peta">
+                      {LAYOUT_CHOICES.map((c) => (
+                        <button
+                          type="button" key={c.key} title={c.desc}
+                          className={`gl-compassopt ${layoutMode === c.key ? 'is-on' : ''}`}
+                          onClick={() => {
+                            setLayoutMode(c.key);
+                            if (c.key === 'big') setBigFaceMode(true);
+                          }}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Toggle label="Muka peta Perka BIG (desa 0%, sekitar 50%)" checked={bigFaceMode} onChange={setBigFaceMode} />
+                  <div className="gl-divider" />
                   <label className="gl-field"><span className="gl-label">Judul utama</span><input type="text" className="gl-input" value={judulUtama} onChange={(e) => setJudulUtama(e.target.value)} /></label>
                   <label className="gl-field"><span className="gl-label">Nama wilayah / desa</span><input type="text" className="gl-input" value={namaWilayahJudul} placeholder="Otomatis mengikuti desa" onChange={(e) => setNamaWilayahJudul(e.target.value)} /></label>
                   <label className="gl-field"><span className="gl-label">Sub judul</span><input type="text" className="gl-input" value={subJudul} onChange={(e) => setSubJudul(e.target.value)} /></label>
@@ -1003,6 +1047,18 @@ export default function App() {
                     <label className="gl-field"><span className="gl-label">Instansi / penyusun</span><input type="text" className="gl-input" value={pembuatPeta} onChange={(e) => setPembuatPeta(e.target.value)} /></label>
                     <label className="gl-field"><span className="gl-label">Tahun</span><input type="text" className="gl-input" value={tahunPeta} onChange={(e) => setTahunPeta(e.target.value)} /></label>
                   </div>
+                  {layoutMode === 'big' && (
+                    <>
+                      <div className="gl-row">
+                        <label className="gl-field"><span className="gl-label">Nomor lembar</span><input type="text" className="gl-input" value={nomorLembar} onChange={(e) => setNomorLembar(e.target.value)} /></label>
+                        <label className="gl-field"><span className="gl-label">Edisi</span><input type="text" className="gl-input" value={edisiPeta} onChange={(e) => setEdisiPeta(e.target.value)} /></label>
+                      </div>
+                      <label className="gl-field"><span className="gl-label">Alamat & kontak instansi</span><input type="text" className="gl-input" placeholder="Opsional (Perka BIG)" value={alamatInstansi} onChange={(e) => setAlamatInstansi(e.target.value)} /></label>
+                      <label className="gl-field"><span className="gl-label">Riwayat peta</span><input type="text" className="gl-input" value={riwayatPeta} onChange={(e) => setRiwayatPeta(e.target.value)} /></label>
+                      <label className="gl-field"><span className="gl-label">Catatan peta</span><input type="text" className="gl-input" placeholder="Opsional" value={catatanPeta} onChange={(e) => setCatatanPeta(e.target.value)} /></label>
+                      <Toggle label="Tampilkan keterangan hak cipta" checked={hakCipta} onChange={setHakCipta} />
+                    </>
+                  )}
                   <Toggle label="Tampilkan info peta dasar di legenda" checked={showLegendBasemap} onChange={setShowLegendBasemap} />
                 </Section>
 
@@ -1076,7 +1132,7 @@ export default function App() {
               <Icon name="download" size={16} /> {exporting === 'png' ? 'Memproses...' : 'Unduh PNG'}
             </button>
             <button type="button" className="gl-btn gl-btn--dark" onClick={handleExportPDF} disabled={!!exporting || !wilayahSiap}>
-              <Icon name="printer" size={16} /> {exporting === 'pdf' ? 'Memproses...' : 'Ekspor PDF A4'}
+              <Icon name="printer" size={16} /> {exporting === 'pdf' ? 'Memproses...' : `Ekspor PDF A4 ${pdfOrient === 'p' ? 'Potret' : ''}`.trim()}
             </button>
           </div>
         </aside>
@@ -1097,9 +1153,9 @@ export default function App() {
           </div>
 
           <div className="gl-paper" ref={paperRef}>
-            {(loadingKab || auth.loading) && <SheetSkeleton w={SHEET_W * sheetScale} h={SHEET_H * sheetScale} />}
+            {(loadingKab || auth.loading) && <SheetSkeleton w={activeSheetW * sheetScale} h={activeSheetH * sheetScale} />}
             <MapSheet
-              sheetScale={sheetScale} sheetRef={sheetRef} scalerRef={scalerRef}
+              sheetScale={sheetScale} layoutMode={layoutMode} sheetRef={sheetRef} scalerRef={scalerRef}
               mapContainer={mapContainer} insetContainer={insetContainer}
               user={auth.user} showCoordinateGrid={showCoordinateGrid} coordsDMS={coordsDMS}
               isAddingAoi={isAddingAoi} onCancelAddAoi={() => setIsAddingAoi(false)}
@@ -1111,6 +1167,8 @@ export default function App() {
               neighborStrokeColor={neighborStrokeColor} aoiList={aoiList} geeActive={geeActive}
               customLayers={customLayers} showLegendBasemap={showLegendBasemap} basemapKey={basemapKey}
               luasDesaKm2={luasDesaKm2} sumberData={sumberData} pembuatPeta={pembuatPeta} tahunPeta={tahunPeta}
+              nomorLembar={nomorLembar} edisiPeta={edisiPeta} alamatInstansi={alamatInstansi}
+              riwayatPeta={riwayatPeta} catatanPeta={catatanPeta} hakCipta={hakCipta}
               showTtd={showTtd} ttdTempatTanggal={ttdTempatTanggal} penandatangan={penandatangan}
             />
           </div>

@@ -203,12 +203,26 @@ export const rasterSource = (key: string, tileSize = 256, maxzoomCap?: number) =
   };
 };
 
+export type LayoutMode = 'landscape' | 'portrait' | 'big';
+
+export const LAYOUT_CHOICES: { key: LayoutMode; name: string; desc: string }[] = [
+  { key: 'landscape', name: 'Lanskap', desc: 'A4 mendatar (1020×680)' },
+  { key: 'portrait', name: 'Potret', desc: 'A4 tegak (680×1020)' },
+  { key: 'big', name: 'Perka BIG 3/2016', desc: 'Muka peta persegi & panel resmi' },
+];
+
+export const sheetSize = (mode: LayoutMode) =>
+  mode === 'portrait'
+    ? { w: 680, h: 1020, pdfOrient: 'p' as const }
+    : { w: 1020, h: 680, pdfOrient: 'l' as const };
+
 export const BASE_SRC = 'raster-tiles';
 export const BASE_LAYER = 'simple-tile-layer';
 export const SHEET_W = 1020;
 export const SHEET_H = 680;
 export const SHEET_FONT = "'Times New Roman', Times, 'Liberation Serif', serif";
 export const SHEET_SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif";
+export const SHEET_NARROW = "'Arial Narrow', Arial, Helvetica, sans-serif";
 export const SHEET_MONO = "'Courier New', Courier, 'Liberation Mono', monospace";
 export const EMPTY_FC = { type: 'FeatureCollection' as const, features: [] as any[] };
 
@@ -330,7 +344,7 @@ export const addGeeLayer = (map: maplibregl.Map, key: string, tileUrl: string, o
   );
 };
 
-export const updateDimMask = (map: maplibregl.Map | null, feature: any, on: boolean, level: number) => {
+export const updateDimMask = (map: maplibregl.Map | null, feature: any, on: boolean, level: number, color = '#000000') => {
   if (!map) return;
   try {
     if (map.getLayer(DIM_LAYER)) map.removeLayer(DIM_LAYER);
@@ -344,7 +358,7 @@ export const updateDimMask = (map: maplibregl.Map | null, feature: any, on: bool
     else map.addSource(DIM_SRC, { type: 'geojson', data: masked as any });
     const before = ['selected-desa-layer', 'wilayah-fill'].find((id) => map.getLayer(id));
     map.addLayer(
-      { id: DIM_LAYER, type: 'fill', source: DIM_SRC, paint: { 'fill-color': '#000000', 'fill-opacity': level } },
+      { id: DIM_LAYER, type: 'fill', source: DIM_SRC, paint: { 'fill-color': color, 'fill-opacity': level } },
       before
     );
   } catch (e) {

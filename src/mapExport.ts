@@ -25,8 +25,8 @@ export const EXPORT_DPI_OPTIONS: { dpi: number; label: string }[] = [
   { dpi: 600, label: '600 dpi - sangat tajam (berat)' },
 ];
 
-const A4_LANDSCAPE_INCH = 297 / 25.4;
-const dpiToPixelRatio = (dpi: number) => Math.min(8, dpi / (SHEET_W / A4_LANDSCAPE_INCH));
+const A4_LONG_INCH = 297 / 25.4;
+const dpiToPixelRatio = (dpi: number, w: number, h: number) => Math.min(8, dpi / (Math.max(w, h) / A4_LONG_INCH));
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -184,9 +184,13 @@ export async function renderSheetCanvas(opts: {
   geeUrls: Record<string, string>;
   geeOpacity: number;
   dpi?: number;
+  sheetW?: number;
+  sheetH?: number;
 }): Promise<HTMLCanvasElement | null> {
   const dpi = opts.dpi ?? 300;
-  const sheetPr = dpiToPixelRatio(dpi);
+  const w = opts.sheetW ?? SHEET_W;
+  const h = opts.sheetH ?? SHEET_H;
+  const sheetPr = dpiToPixelRatio(dpi, w, h);
   if (!opts.sheet) return null;
 
   const ok = await ensureScript('html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -238,7 +242,7 @@ export async function renderSheetCanvas(opts: {
       try {
         const h2iOpts = {
           pixelRatio: sheetPr, backgroundColor: '#ffffff', cacheBust: false, skipFonts: true,
-          width: SHEET_W, height: SHEET_H, style: { transform: 'none', margin: '0' },
+          width: w, height: h, style: { transform: 'none', margin: '0' },
         };
         await (window as any).htmlToImage.toCanvas(opts.sheet, h2iOpts);
         canvas = await (window as any).htmlToImage.toCanvas(opts.sheet, h2iOpts);
@@ -251,9 +255,9 @@ export async function renderSheetCanvas(opts: {
     if (!canvas) {
       canvas = await (window as any).html2canvas(opts.sheet, {
         useCORS: true, allowTaint: false, scale: sheetPr, logging: false,
-        backgroundColor: '#ffffff', width: SHEET_W, height: SHEET_H,
-        windowWidth: Math.max(SHEET_W, window.innerWidth),
-        windowHeight: Math.max(SHEET_H, window.innerHeight),
+        backgroundColor: '#ffffff', width: w, height: h,
+        windowWidth: Math.max(w, window.innerWidth),
+        windowHeight: Math.max(h, window.innerHeight),
         scrollX: 0, scrollY: 0,
         onclone: (doc: Document) => {
           const st = doc.createElement('style');
