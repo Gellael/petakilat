@@ -119,8 +119,8 @@ const prepareMapsForExport = async (jobs: ExportMapJob[], sheetPr: number) => {
     const prev = typeof mm.getPixelRatio === 'function' ? mm.getPixelRatio() : window.devicePixelRatio || 1;
     try {
       mm.setPixelRatio(ratio);
-      restores.push(() => { try { mm.setPixelRatio(prev); } catch {} });
-    } catch {}
+      restores.push(() => { try { mm.setPixelRatio(prev); } catch { } });
+    } catch { }
 
     if (factor > 1) {
       swapBasemap(map, j.basemapKey, tileSize, cap);
@@ -129,7 +129,7 @@ const prepareMapsForExport = async (jobs: ExportMapJob[], sheetPr: number) => {
       restores.push(() => {
         swapBasemap(map, j.basemapKey);
         activeGee.forEach((l) => {
-          try { addGeeLayer(map, l.key, j.geeUrls![l.key], j.geeOpacity ?? 0.8, 256); } catch {}
+          try { addGeeLayer(map, l.key, j.geeUrls![l.key], j.geeOpacity ?? 0.8, 256); } catch { }
         });
       });
     }
@@ -155,15 +155,15 @@ const captureMapCanvas = (map: maplibregl.Map | null): Promise<string> =>
   });
 
 const overlayMapSnapshot = async (selector: string, url: string): Promise<() => void> => {
-  if (!url) return () => {};
+  if (!url) return () => { };
   const container = document.querySelector(selector) as HTMLElement | null;
-  if (!container) return () => {};
+  if (!container) return () => { };
   const glCanvas = container.querySelector('canvas.maplibregl-canvas') as HTMLCanvasElement | null;
   const img = document.createElement('img');
   img.setAttribute('data-export-snapshot', 'true');
   img.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;';
   img.src = url;
-  try { await img.decode(); } catch {}
+  try { await img.decode(); } catch { }
   if (glCanvas && glCanvas.parentNode) glCanvas.parentNode.insertBefore(img, glCanvas);
   else container.insertBefore(img, container.firstChild);
   const prevVisibility = glCanvas ? glCanvas.style.visibility : '';
@@ -179,6 +179,7 @@ export async function renderSheetCanvas(opts: {
   scaler: HTMLDivElement | null;
   mainMap: maplibregl.Map | null;
   insetMap: maplibregl.Map | null;
+  inset2Map?: maplibregl.Map | null;
   basemapKey: string;
   insetKey: string;
   geeUrls: Record<string, string>;
@@ -203,14 +204,20 @@ export async function renderSheetCanvas(opts: {
     [
       { map: opts.mainMap, basemapKey: opts.basemapKey, geeUrls: opts.geeUrls, geeOpacity: opts.geeOpacity },
       { map: opts.insetMap, basemapKey: opts.insetKey },
+      { map: opts.inset2Map ?? null, basemapKey: opts.insetKey },
     ],
     sheetPr
   );
 
   let mainUrl = '';
   let insetUrl = '';
+  let inset2Url = '';
   try {
-    [mainUrl, insetUrl] = await Promise.all([captureMapCanvas(opts.mainMap), captureMapCanvas(opts.insetMap)]);
+    [mainUrl, insetUrl, inset2Url] = await Promise.all([
+      captureMapCanvas(opts.mainMap),
+      captureMapCanvas(opts.insetMap),
+      captureMapCanvas(opts.inset2Map ?? null),
+    ]);
   } finally {
     prep.restore();
   }
@@ -232,8 +239,9 @@ export async function renderSheetCanvas(opts: {
   try {
     cleanups.push(await overlayMapSnapshot('[data-map-container="true"]', mainUrl));
     cleanups.push(await overlayMapSnapshot('[data-inset-container="true"]', insetUrl));
+    if (inset2Url) cleanups.push(await overlayMapSnapshot('[data-inset2-container="true"]', inset2Url));
     await new Promise((r) => requestAnimationFrame(() => r(null)));
-    try { await (document as any).fonts?.ready; } catch {}
+    try { await (document as any).fonts?.ready; } catch { }
     await sleep(80);
 
     let canvas: HTMLCanvasElement | null = null;

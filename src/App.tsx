@@ -114,6 +114,7 @@ export default function App() {
   const [basemapKey, setBasemapKey] = useState('citra');
   const [insetBasemapKey, setInsetBasemapKey] = useState(DEFAULT_INSET_BASEMAP);
   const [showInsetContext, setShowInsetContext] = useState(true);
+  const [showInset2, setShowInset2] = useState(false);
   const [compassStyle, setCompassStyle] = useState<CompassStyle>('klasik');
   const [scaleMode, setScaleMode] = useState<'auto' | 'manual'>('auto');
   const [manualScale, setManualScale] = useState(25000);
@@ -121,7 +122,7 @@ export default function App() {
   const [scaleError, setScaleError] = useState('');
   const scaleModeRef = useRef(scaleMode); scaleModeRef.current = scaleMode;
   const manualScaleRef = useRef(manualScale); manualScaleRef.current = manualScale;
-  const applyScaleRef = useRef<(force?: boolean) => void>(() => {});
+  const applyScaleRef = useRef<(force?: boolean) => void>(() => { });
 
   const [geeActive, setGeeActive] = useState<Record<string, boolean>>({});
   const [geeLoading, setGeeLoading] = useState<Record<string, boolean>>({});
@@ -186,6 +187,10 @@ export default function App() {
   const insetContainer = useRef<HTMLDivElement>(null);
   const insetInstance = useRef<maplibregl.Map | null>(null);
   const insetReadyRef = useRef(false);
+  const inset2Container = useRef<HTMLDivElement>(null);
+  const inset2Instance = useRef<maplibregl.Map | null>(null);
+  const inset2ReadyRef = useRef(false);
+  const refreshInsetRef = useRef<(fit?: boolean) => void>(() => { });
 
   const selectedDesaRef = useRef(selectedDesa); selectedDesaRef.current = selectedDesa;
   const selectedKabRef = useRef(selectedKab); selectedKabRef.current = selectedKab;
@@ -370,8 +375,11 @@ export default function App() {
 
   useEffect(() => () => {
     insetReadyRef.current = false;
-    try { insetInstance.current?.remove(); } catch {}
-    try { mapInstance.current?.remove(); } catch {}
+    try { inset2Instance.current?.remove(); } catch { }
+    try { insetInstance.current?.remove(); } catch { }
+    try { mapInstance.current?.remove(); } catch { }
+    inset2ReadyRef.current = false;
+    inset2Instance.current = null;
     insetInstance.current = null; mapInstance.current = null;
     aoiMarkersMapRef.current.clear();
   }, []);
@@ -390,8 +398,8 @@ export default function App() {
 
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
-    map.on('move', () => updateMapMetrics(map));
-    map.on('moveend', () => applyScaleRef.current());
+    map.on('move', () => { updateMapMetrics(map); refreshInsetRef.current(false); });
+    map.on('moveend', () => { applyScaleRef.current(); refreshInsetRef.current(true); });
     map.on('load', () => {
       map.resize();
       updateMapMetrics(map);
@@ -440,44 +448,85 @@ export default function App() {
     return () => { cancelAnimationFrame(id); ro.disconnect(); };
   }, [layoutMode]);
 
-  // --- PETA INSET ---
-  const refreshInset = () => {
-    const inset = insetInstance.current;
-    if (!inset || !insetReadyRef.current) return;
-    const kabFc = selectedKabRef.current && currentGeoJsonRef.current?.features?.length ? currentGeoJsonRef.current : null;
-    const matched = kabFc && selectedDesaRef.current
-      ? kabFc.features.filter((f: any) => getFeatureName(f.properties).toLowerCase() === selectedDesaRef.current.toLowerCase())
-      : [];
-    const selectedFc = matched.length > 0 ? { type: 'FeatureCollection' as const, features: matched } : EMPTY_FC;
+  // --- PETA INSET (1: LINGKUP KABUPATEN/KOTA, 2: LINGKUP PULAU) ---
+  const islandBbox = (prov: string, bb: [number, number, number, number]): [number, number, number, number] => {
+    const p = prov.toLowerCase();
+    if (/aceh|sumatera|riau|jambi|bengkulu|lampung|bangka/.test(p)) return [95.0, -6.0, 106.5, 6.0];
+    if (/jakarta|jawa|banten|yogyakarta/.test(p)) return [105.0, -8.9, 114.6, -5.8];
+    if (/kalimantan/.test(p)) return [108.5, -4.3, 119.0, 4.5];
+    if (/sulawesi|gorontalo/.test(p)) return [118.5, -6.0, 125.5, 2.0];
+    if (/bali|nusa tenggara/.test(p)) return [114.4, -11.1, 125.2, -7.8];
+    if (/maluku/.test(p)) return [124.2, -8.4, 135.0, 2.8];
+    if (/papua/.test(p)) return [129.0, -9.2, 141.1, 0.5];
+    const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+    if (cx < 105.5) return [95.0, -6.0, 106.5, 6.0];
+    if (cx < 114.8 && cy < -5.5) return [105.0, -8.9, 114.6, -5.8];
+    if (cx < 119.0 && cy >= -4.5) return [108.5, -4.3, 119.0, 4.5];
+    if (cx < 125.6 && cy < -7.5) return [114.4, -11.1, 125.2, -7.8];
+    if (cx < 126.0) return [118.5, -6.0, 125.5, 2.0];
+    if (cx < 131.5) return [124.2, -8.4, 135.0, 2.8];
+    return [129.0, -9.2, 141.1, 0.5];
+  };
+
+  const boundsInfo = (m: maplibregl.Map | null) => {
+    if (!m) return null;
+    const b = m.getBounds();
+    const bb: [number, number, number, number] = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    return { bb, fc: turf.featureCollection([turf.bboxPolygon(bb)]) };
+  };
+
+  const syncInset = (
+    inset: maplibregl.Map | null, ready: boolean, targetMap: maplibregl.Map | null,
+    fitBb: [number, number, number, number] | null, maxZ: number, fit: boolean, kabFc: any,
+  ) => {
+    if (!inset || !ready) return;
+    const info = boundsInfo(targetMap);
     (inset.getSource('inset-context-src') as maplibregl.GeoJSONSource | undefined)?.setData((kabFc || EMPTY_FC) as any);
-    (inset.getSource('inset-selected-src') as maplibregl.GeoJSONSource | undefined)?.setData(selectedFc as any);
+    (inset.getSource('inset-selected-src') as maplibregl.GeoJSONSource | undefined)?.setData((info?.fc || EMPTY_FC) as any);
 
     const tone = (BASEMAP_TILES[insetKeyRef.current] || BASEMAP_TILES.citra).tone;
     const ctxColor = tone === 'sat' ? '#ffffff' : tone === 'dark' ? '#94a3b8' : '#64748b';
     const ctxVis = showInsetContextRef.current ? 'visible' : 'none';
     if (inset.getLayer('inset-context-line')) { inset.setPaintProperty('inset-context-line', 'line-color', ctxColor); inset.setLayoutProperty('inset-context-line', 'visibility', ctxVis); }
     if (inset.getLayer('inset-context-fill')) { inset.setPaintProperty('inset-context-fill', 'fill-color', ctxColor); inset.setLayoutProperty('inset-context-fill', 'visibility', ctxVis); }
-    if (inset.getLayer('inset-selected-fill')) inset.setPaintProperty('inset-selected-fill', 'fill-color', fillColorRef.current);
+    if (inset.getLayer('inset-selected-fill')) inset.setPaintProperty('inset-selected-fill', 'fill-color', strokeColorRef.current);
     if (inset.getLayer('inset-selected-line')) inset.setPaintProperty('inset-selected-line', 'line-color', strokeColorRef.current);
 
-    const target = matched.length > 0 ? selectedFc : kabFc;
-    if (target) {
+    if (fit && fitBb) {
       try {
-        const bb = turf.bbox(target as any);
         inset.resize();
-        inset.fitBounds(matched.length > 0 ? expandBbox(bb, 0.8) : (bb as [number, number, number, number]), { padding: 8, maxZoom: 18, animate: false });
-      } catch {}
+        inset.fitBounds(fitBb, { padding: 6, maxZoom: maxZ, animate: false });
+      } catch { }
     }
   };
 
-  useEffect(() => {
-    if (activePage !== 'admin-map' || !insetContainer.current) return;
-    if (insetInstance.current && insetInstance.current.getContainer() === insetContainer.current) return;
-    insetReadyRef.current = false;
-    try { insetInstance.current?.remove(); } catch {}
-    insetInstance.current = null;
+  const refreshInset = (fit = true) => {
+    const kabFc = selectedKabRef.current && currentGeoJsonRef.current?.features?.length ? currentGeoJsonRef.current : null;
+    const mainInfo = boundsInfo(mapInstance.current);
+    let inset1Fit: [number, number, number, number] | null = mainInfo ? expandBbox(mainInfo.bb, 4.0) : null;
+    if (kabFc) {
+      try { inset1Fit = expandBbox(turf.bbox(kabFc as any), 0.12); } catch { }
+    }
+    syncInset(insetInstance.current, insetReadyRef.current, mapInstance.current, inset1Fit, 13, fit, kabFc);
+
+    const refBb = inset1Fit || mainInfo?.bb || null;
+    const inset2Fit = refBb ? islandBbox(selectedProv, refBb) : null;
+    syncInset(inset2Instance.current, inset2ReadyRef.current, insetInstance.current, inset2Fit, 7, fit, null);
+  };
+  refreshInsetRef.current = refreshInset;
+
+  const initInsetMap = (
+    el: HTMLDivElement | null,
+    instRef: { current: maplibregl.Map | null },
+    readyRef: { current: boolean },
+  ) => {
+    if (activePage !== 'admin-map' || !el) return;
+    if (instRef.current && instRef.current.getContainer() === el) return;
+    readyRef.current = false;
+    try { instRef.current?.remove(); } catch { }
+    instRef.current = null;
     const inset = new maplibregl.Map({
-      container: insetContainer.current,
+      container: el,
       style: { version: 8, sources: { [BASE_SRC]: rasterSource(insetKeyRef.current) }, layers: [{ id: BASE_LAYER, type: 'raster', source: BASE_SRC }] },
       center: [102.148, -3.447], zoom: 8, interactive: false, attributionControl: false,
       canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
@@ -487,17 +536,32 @@ export default function App() {
       inset.addSource('inset-selected-src', { type: 'geojson', data: EMPTY_FC as any });
       inset.addLayer({ id: 'inset-context-fill', type: 'fill', source: 'inset-context-src', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.06 } });
       inset.addLayer({ id: 'inset-context-line', type: 'line', source: 'inset-context-src', paint: { 'line-color': '#ffffff', 'line-width': 0.8, 'line-opacity': 0.75 } });
-      inset.addLayer({ id: 'inset-selected-fill', type: 'fill', source: 'inset-selected-src', paint: { 'fill-color': fillColorRef.current, 'fill-opacity': 0.55 } });
-      inset.addLayer({ id: 'inset-selected-line', type: 'line', source: 'inset-selected-src', paint: { 'line-color': strokeColorRef.current, 'line-width': 2.5 } });
-      insetReadyRef.current = true;
-      refreshInset();
+      inset.addLayer({ id: 'inset-selected-fill', type: 'fill', source: 'inset-selected-src', paint: { 'fill-color': strokeColorRef.current, 'fill-opacity': 0.14 } });
+      inset.addLayer({ id: 'inset-selected-line', type: 'line', source: 'inset-selected-src', paint: { 'line-color': strokeColorRef.current, 'line-width': 2.2 } });
+      readyRef.current = true;
+      refreshInset(true);
     });
-    insetInstance.current = inset;
-  }, [activePage, layoutMode]);
+    instRef.current = inset;
+  };
 
-  useEffect(() => { refreshInset(); }, [listDesa, selectedDesa, selectedKab, fillColor, strokeColor, activePage, showInsetContext]);
   useEffect(() => {
-    if (insetInstance.current && insetReadyRef.current) { swapBasemap(insetInstance.current, insetKey); refreshInset(); }
+    initInsetMap(insetContainer.current, insetInstance, insetReadyRef);
+    if (showInset2) {
+      initInsetMap(inset2Container.current, inset2Instance, inset2ReadyRef);
+    } else {
+      inset2ReadyRef.current = false;
+      try { inset2Instance.current?.remove(); } catch { }
+      inset2Instance.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage, layoutMode, showInset2]);
+
+  useEffect(() => { refreshInset(true); }, [listDesa, selectedDesa, selectedKab, fillColor, strokeColor, activePage, showInsetContext, showInset2]);
+  useEffect(() => {
+    if (insetInstance.current && insetReadyRef.current) swapBasemap(insetInstance.current, insetKey);
+    if (inset2Instance.current && inset2ReadyRef.current) swapBasemap(inset2Instance.current, insetKey);
+    refreshInset(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [insetKey]);
 
   // --- SIMBOLOGI & CUSTOM LAYERS ---
@@ -547,7 +611,7 @@ export default function App() {
   useEffect(() => {
     const map = mapInstance.current;
     if (!map) return;
-    try { map.getCanvas().style.cursor = isAddingAoi ? 'crosshair' : ''; } catch {}
+    try { map.getCanvas().style.cursor = isAddingAoi ? 'crosshair' : ''; } catch { }
   }, [isAddingAoi]);
 
   useEffect(() => {
@@ -639,7 +703,7 @@ export default function App() {
         setShowAccount(true); auth.refreshUser(); return false;
       }
       if (res.status === 401) return false;
-    } catch {}
+    } catch { }
     setApiError('Tidak dapat memeriksa kredit. Periksa koneksi lalu coba lagi.');
     return false;
   };
@@ -689,7 +753,7 @@ export default function App() {
           try {
             map.fitBounds(turf.bbox(geoJsonData) as [number, number, number, number], { padding: 40, maxZoom: 12 });
             setTimeout(() => updateMapMetrics(map), 500);
-          } catch {}
+          } catch { }
         });
       })
       .catch(() => setApiError('Gagal memuat data desa. Periksa server API lalu coba lagi.'))
@@ -744,13 +808,13 @@ export default function App() {
       marker.on('dragend', () => { el.style.cursor = 'grab'; });
       labelMarkerRef.current = marker;
       if (!showLabels) el.style.display = 'none';
-    } catch {}
+    } catch { }
 
     try {
       map.resize();
       map.fitBounds(turf.bbox(selectedFc) as [number, number, number, number], { padding: 70, maxZoom: 15 });
       setTimeout(() => updateMapMetrics(map), 600);
-    } catch {}
+    } catch { }
   };
 
   // --- EKSPOR ---
@@ -772,6 +836,7 @@ export default function App() {
   const renderCanvas = () => renderSheetCanvas({
     sheet: sheetRef.current, scaler: scalerRef.current,
     mainMap: mapInstance.current, insetMap: insetInstance.current,
+    inset2Map: showInset2 ? inset2Instance.current : null,
     basemapKey: basemapKeyRef.current, insetKey: insetKeyRef.current,
     geeUrls: geeTileUrlRef.current, geeOpacity: geeOpacityRef.current, dpi: exportDpi,
     sheetW: activeSheetW, sheetH: activeSheetH,
@@ -906,6 +971,7 @@ export default function App() {
                       })}
                     </div>
                     <Toggle label="Tampilkan garis batas desa sekitar di inset" checked={showInsetContext} onChange={setShowInsetContext} />
+                    <Toggle label="Aktifkan peta inset 2 level (frame bertingkat)" checked={showInset2} onChange={setShowInset2} />
                   </div>
                 </Section>
 
@@ -925,7 +991,7 @@ export default function App() {
                   {selectedDesa && showLabels && (
                     <button type="button" className="gl-btn gl-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => {
                       if (!selectedFeatureRef.current || !labelMarkerRef.current) return;
-                      try { labelMarkerRef.current.setLngLat(turf.centroid(selectedFeatureRef.current).geometry.coordinates as [number, number]); } catch {}
+                      try { labelMarkerRef.current.setLngLat(turf.centroid(selectedFeatureRef.current).geometry.coordinates as [number, number]); } catch { }
                     }}>
                       <Icon name="rotate" size={14} /> Kembalikan posisi label
                     </button>
@@ -1157,6 +1223,7 @@ export default function App() {
             <MapSheet
               sheetScale={sheetScale} layoutMode={layoutMode} sheetRef={sheetRef} scalerRef={scalerRef}
               mapContainer={mapContainer} insetContainer={insetContainer}
+              inset2Container={inset2Container} showInset2={showInset2}
               user={auth.user} showCoordinateGrid={showCoordinateGrid} coordsDMS={coordsDMS}
               isAddingAoi={isAddingAoi} onCancelAddAoi={() => setIsAddingAoi(false)}
               logoInstansi={logoInstansi} logoMitra={logoMitra}

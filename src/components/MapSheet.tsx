@@ -25,6 +25,8 @@ interface Props {
   scalerRef: RefObject<HTMLDivElement | null>;
   mapContainer: RefObject<HTMLDivElement | null>;
   insetContainer: RefObject<HTMLDivElement | null>;
+  inset2Container: RefObject<HTMLDivElement | null>;
+  showInset2: boolean;
   user: AuthUser | null;
   showCoordinateGrid: boolean;
   coordsDMS: { west: string; east: string; north: string; south: string; centerLng: string; centerLat: string };
@@ -197,16 +199,24 @@ export function MapSheet(p: Props) {
     </Panel>
   );
 
-  const insetPanel = (h = 148, title?: string) => (
+  const insetBox = (ref: RefObject<HTMLDivElement | null>, attr: string, h: number, title?: string) => (
     <div style={{ border: '1.5px solid #000', backgroundColor: '#ffffff', flexShrink: 0, position: 'relative' }}>
       {title && (
-        <div style={{ fontSize: '7px', fontWeight: 'bold', textAlign: 'center', borderBottom: '1px solid #000', padding: '2px 4px', backgroundColor: '#f8fafc', fontFamily: fontSub, color: '#1d4ed8', textTransform: 'uppercase' }}>
+        <div style={{ fontSize: '6.8px', fontWeight: 'bold', textAlign: 'center', borderBottom: '1px solid #000', padding: '1.5px 4px', backgroundColor: '#f8fafc', fontFamily: fontSub, color: isBig ? '#1d4ed8' : '#0f172a', textTransform: 'uppercase' }}>
           {title}
         </div>
       )}
-      <div data-inset-container="true" ref={p.insetContainer} style={{ position: 'relative', width: '100%', height: `${h}px` }} />
+      <div {...{ [attr]: 'true' }} ref={ref} style={{ position: 'relative', width: '100%', height: `${h}px` }} />
     </div>
   );
+
+  const insetPanel = (h = 148, title?: string, stacked = false) =>
+    p.showInset2 ? (
+      <div style={{ display: 'grid', gridTemplateColumns: stacked ? '1fr' : '1fr 1fr', gap: '5px', flexShrink: 0 }}>
+        {insetBox(p.insetContainer, 'data-inset-container', stacked ? h : Math.max(106, h - 8), isBig ? 'Petunjuk Letak' : undefined)}
+        {insetBox(p.inset2Container, 'data-inset2-container', stacked ? h : Math.max(106, h - 8), isBig ? 'Diagram Lokasi' : undefined)}
+      </div>
+    ) : insetBox(p.insetContainer, 'data-inset-container', h, title);
 
   const ttdBlock = p.showTtd && p.penandatangan.length > 0 && (
     <div style={{ border: '1.5px solid #000', padding: '4px 6px 5px', flexShrink: 0, fontFamily: fontSub, fontSize: '7.5px', lineHeight: 1.25 }}>
@@ -295,7 +305,7 @@ export function MapSheet(p: Props) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '128px 1fr', gap: '5px', flexShrink: 0, alignItems: 'stretch' }}>
-        {insetPanel(110, 'Diagram Lokasi')}
+        {insetPanel(p.showInset2 ? 56 : 110, 'Diagram Lokasi', true)}
         <div style={{ border: '1.5px solid #000', padding: '5px 6px', fontSize: '7px', lineHeight: 1.35, fontFamily: fontSub, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div><b>Proyeksi:</b> Geografis</div>
@@ -356,7 +366,7 @@ export function MapSheet(p: Props) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>{legendPanel}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minHeight: 0 }}>
-                {insetPanel(p.showTtd ? 128 : 240)}
+                {insetPanel(p.showInset2 ? (p.showTtd ? 56 : 108) : (p.showTtd ? 128 : 240), undefined, true)}
                 {ttdBlock}
               </div>
             </div>
