@@ -106,6 +106,7 @@ export default function App() {
   const [riwayatPeta, setRiwayatPeta] = useState('Kompilasi Batas Desa BIG 1:10.000 Edisi Juni 2026');
   const [catatanPeta, setCatatanPeta] = useState('');
   const [hakCipta, setHakCipta] = useState(true);
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [logoInstansi, setLogoInstansi] = useState('');
   const [logoMitra, setLogoMitra] = useState('');
   const [showTtd, setShowTtd] = useState(false);
@@ -1167,6 +1168,29 @@ export default function App() {
                   </div>
                   <Toggle label="Muka peta Perka BIG (desa 0%, sekitar 50%)" checked={bigFaceMode} onChange={setBigFaceMode} />
                   <div className="gl-divider" />
+                  <div className="gl-field">
+                    <span className="gl-label">Preset judul cepat</span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                      {[
+                        { label: 'Administrasi Desa', value: 'PETA ADMINISTRASI DESA' },
+                        { label: 'Situasi Bidang Tanah', value: 'PETA SITUASI BIDANG TANAH / PERSIL' },
+                        { label: 'Batas Tanah Ulayat', value: 'PETA KERJA MUSYAWARAH BATAS TANAH KAUM / ULAYAT' },
+                        { label: 'Survei Lapangan', value: 'PETA LOKASI OBJEK SURVEI LAPANGAN' },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className={`gl-btn gl-btn--sm ${judulUtama === preset.value ? 'gl-btn--primary' : ''}`}
+                          onClick={() => {
+                            setJudulUtama(preset.value);
+                            if (preset.value !== 'PETA ADMINISTRASI DESA') setShowDisclaimer(true);
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <label className="gl-field"><span className="gl-label">Judul utama</span><input type="text" className="gl-input" value={judulUtama} onChange={(e) => setJudulUtama(e.target.value)} /></label>
                   <label className="gl-field"><span className="gl-label">Nama wilayah / desa</span><input type="text" className="gl-input" value={namaWilayahJudul} placeholder="Otomatis mengikuti desa" onChange={(e) => setNamaWilayahJudul(e.target.value)} /></label>
                   <label className="gl-field"><span className="gl-label">Sub judul</span><input type="text" className="gl-input" value={subJudul} onChange={(e) => setSubJudul(e.target.value)} /></label>
@@ -1188,6 +1212,7 @@ export default function App() {
                     </>
                   )}
                   <Toggle label="Tampilkan info peta dasar di legenda" checked={showLegendBasemap} onChange={setShowLegendBasemap} />
+                  <Toggle label="Tampilkan disclaimer peta kerja indikatif" checked={showDisclaimer} onChange={setShowDisclaimer} />
                 </Section>
 
                 <Section
@@ -1299,7 +1324,7 @@ export default function App() {
               customLayers={customLayers} showLegendBasemap={showLegendBasemap} basemapKey={basemapKey}
               luasDesaKm2={luasDesaKm2} sumberData={sumberData} pembuatPeta={pembuatPeta} tahunPeta={tahunPeta}
               nomorLembar={nomorLembar} edisiPeta={edisiPeta} alamatInstansi={alamatInstansi}
-              riwayatPeta={riwayatPeta} catatanPeta={catatanPeta} hakCipta={hakCipta}
+              riwayatPeta={riwayatPeta} catatanPeta={catatanPeta} hakCipta={hakCipta} showDisclaimer={showDisclaimer}
               showTtd={showTtd} ttdTempatTanggal={ttdTempatTanggal} penandatangan={penandatangan}
             />
           </div>

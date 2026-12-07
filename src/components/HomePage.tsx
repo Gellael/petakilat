@@ -49,8 +49,27 @@ const COMPARE_ROWS = [
 
 const AUDIENCE = [
   { tag: 'Pemerintahan', title: 'Perangkat Desa & Kelurahan', desc: 'Menyusun peta administrasi, sebaran sarana ibadah, fasilitas umum, dan batas wilayah untuk profil maupun perencanaan desa.' },
+  { tag: 'Pertanahan & Adat', title: 'KAN, Kelurahan & Mediasi Lahan', desc: 'Menyusun peta kerja situasi bidang tanah kaum/ulayat dengan citra satelit dan foto patok lapangan sebelum pengukuran resmi BPN.' },
   { tag: 'Akademik & KKN', title: 'Mahasiswa KKN & Peneliti', desc: 'Membuat peta lokasi kegiatan, dokumentasi titik geotag lapangan, dan lampiran peta skripsi berstandar kartografi.' },
   { tag: 'Teknis & Spasial', title: 'Perencana & Praktisi SIG', desc: 'Mengunggah layer SHP/GeoJSON tematik, menggambar poligon/garis dari koordinat, serta mengekspor layout cetak resolusi tinggi.' },
+];
+
+const CASE_HIGHLIGHTS = [
+  {
+    icon: 'globe',
+    title: 'Visual Lapangan Nyata (Citra Satelit)',
+    desc: 'Cocokkan batas tanah kaum, kebun, atau persil warga langsung di atas citra satelit terkini agar tidak ada lagi salah tafsir batas alam saat rapat di kelurahan atau KAN.',
+  },
+  {
+    icon: 'pin',
+    title: 'Bukti Foto Terikat Lokasi (Titik AOI)',
+    desc: 'Sematkan foto patok batas, plang tanah kaum, atau akses jalan langsung pada titik koordinat peta sehingga dokumen mediasi jauh lebih objektif dan mudah dipahami.',
+  },
+  {
+    icon: 'file',
+    title: 'Format Standar Pemberkasan (PDF A4)',
+    desc: 'Tidak perlu keahlian perangkat lunak GIS yang rumit. Susun judul, legenda, peta inset, skala, dan disclaimer secara otomatis lalu cetak ke A4 untuk lampiran berkas.',
+  },
 ];
 
 const STEPS = [
@@ -89,6 +108,7 @@ const FAQS = [
   { q: 'Dari mana data batas desa dan layer tematik berasal?', a: 'Batas administrasi provinsi, kabupaten/kota, dan desa berasal dari layanan resmi BIG skala 1:10.000 Edisi Juni 2026 dengan cadangan Google Earth Engine, sedangkan 11 layer tematik (bangunan, jalan, penggunaan lahan, sungai, fasilitas umum, dll.) ditarik dari 67 asset OSM Indonesia di Google Earth Engine.' },
   { q: 'Format apa saja yang bisa diunduh dan apakah ada watermark?', a: 'Anda dapat mengunduh PNG (150, 300, atau 600 DPI) serta PDF A4 dalam orientasi Lanskap maupun Potret tanpa watermark.' },
   { q: 'Apakah titik AOI, foto, dan gambar garis/poligon tersimpan di server?', a: 'Tidak. Seluruh titik AOI, foto lapangan, dan gambar garis/poligon diproses lokal di browser untuk menjaga privasi. Pastikan mengekspor peta ke PNG atau PDF sebelum menutup halaman.' },
+  { q: 'Apakah peta dari Petakilat dapat digunakan sebagai pengganti Surat Ukur BPN atau bukti kepemilikan tanah?', a: 'Tidak. Peta yang dihasilkan menggunakan batas administrasi indikatif dari BIG dan berfungsi sebagai peta kerja atau sketsa visual awal (pre-survey) untuk musyawarah kaum, administrasi KAN/kelurahan, dan panduan survei lapangan, bukan merupakan dokumen pengukuran kadastral resmi maupun alat bukti kepemilikan hak atas tanah.' },
   ...(PAID_FEATURES_ENABLED ? [
     { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}.` },
   ] : []),
@@ -161,6 +181,7 @@ export function HomePage({
 }) {
   const [navSolid, setNavSolid] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [caseArticleOpen, setCaseArticleOpen] = useState(false);
 
   const goTo = (id: string) => {
     setNavOpen(false);
@@ -206,6 +227,7 @@ export function HomePage({
           <button type="button" className="gl-link" onClick={() => goTo('keunggulan')}>Keunggulan</button>
           <button type="button" className="gl-link" onClick={() => goTo('fitur')}>Fitur</button>
           <button type="button" className="gl-link" onClick={() => goTo('cara-kerja')}>Cara kerja</button>
+          <button type="button" className="gl-link" onClick={() => goTo('studi-kasus')}>Studi kasus</button>
           {PAID_FEATURES_ENABLED && <button type="button" className="gl-link" onClick={() => goTo('harga')}>Harga</button>}
           <button type="button" className="gl-link" onClick={() => goTo('metodologi')}>Metodologi</button>
           <button type="button" className="gl-link" onClick={() => goTo('faq')}>FAQ</button>
@@ -318,6 +340,125 @@ export function HomePage({
         </div>
       </section>
 
+      <section id="studi-kasus" className="gl-sect gl-sect--tint">
+        <div className="gl-wrap">
+          <div className="gl-head">
+            <span className="gl-audcard__tag" style={{ marginBottom: '10px' }}>Studi Kasus: Pertanahan &amp; Tanah Ulayat Kota Padang</span>
+            <h2>Dari Sketsa Tangan ke Peta Kerja Siap Cetak dalam Hitungan Menit</h2>
+            <p className="gl-lead">Siapkan peta situasi kelurahan lengkap dengan citra satelit, titik koordinat, dan foto patok lapangan untuk mendukung musyawarah batas tanah, administrasi nagari/desa, hingga survei pendahuluan.</p>
+          </div>
+
+          <div className="gl-case-grid">
+            {CASE_HIGHLIGHTS.map((item) => (
+              <article className="gl-audcard" key={item.title}>
+                <span className="gl-ic gl-ic--teal" style={{ marginBottom: '12px' }}><Icon name={item.icon} size={20} /></span>
+                <h3>{item.title}</h3>
+                <p>{item.desc}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="gl-case-showcase">
+            <div className="gl-case-showcase__copy">
+              <span className="gl-audcard__tag">Contoh Penerapan · Kota Padang</span>
+              <h3>Mengurai Benang Kusut Batas Tanah Ulayat Sebelum Pengukuran Resmi</h3>
+              <p>Banyak permohonan pengakuan hak tanah ulayat/kaum maupun mediasi batas di tingkat Kerapatan Adat Nagari (KAN) dan kelurahan terhambat karena masih mengandalkan sketsa tangan tanpa skala dan tanpa posisi geografis.</p>
+              <ul className="gl-case-list">
+                <li><Icon name="check" size={16} /> <span>Pilih kelurahan di Kota Padang (mis. Air Pacah, Lubuk Minturun, Kapalo Koto) &amp; aktifkan Citra Satelit.</span></li>
+                <li><Icon name="check" size={16} /> <span>Tandai sudut batas &amp; patok dengan Titik AOI + foto lapangan serta gambar poligon bidang tanah.</span></li>
+                <li><Icon name="check" size={16} /> <span>Gunakan preset judul pertanahan dan disclaimer indikatif otomatis sebelum ekspor PDF A4.</span></li>
+              </ul>
+              <div className="gl-case-actions">
+                <button type="button" className="gl-btn gl-btn--primary" onClick={() => { setNavOpen(false); onOpenApp(); }}>Buat Peta Kerja Sekarang</button>
+                <button type="button" className="gl-btn" onClick={() => setCaseArticleOpen(true)}>Baca Panduan Lengkap</button>
+              </div>
+            </div>
+
+            <div className="gl-case-preview" aria-label="Pratinjau contoh peta kerja situasi bidang tanah di Kelurahan Air Pacah, Kota Padang">
+              <svg viewBox="0 0 460 300" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="case-aoi-bg" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#7dd3fc" />
+                    <stop offset=".52" stopColor="#bae6fd" />
+                    <stop offset=".53" stopColor="#4ade80" />
+                    <stop offset="1" stopColor="#166534" />
+                  </linearGradient>
+                  <pattern id="case-grid" width="18" height="18" patternUnits="userSpaceOnUse">
+                    <path d="M0 0H18M0 0V18" stroke="#ffffff" strokeOpacity=".08" strokeWidth=".7" fill="none" />
+                  </pattern>
+                </defs>
+                <rect x="2" y="2" width="456" height="296" fill="#fff" stroke="#0f172a" strokeWidth="2" />
+                <rect x="10" y="10" width="286" height="280" fill="#1b3a2e" stroke="#0f172a" strokeWidth="1.2" />
+                <rect x="10" y="10" width="286" height="13" fill="#f8fafc" stroke="#0f172a" strokeWidth=".9" />
+                <g fontFamily={SHEET_MONO} fontSize="5.4" fontWeight="bold" fill="#1e293b">
+                  <text x="16" y="18.5">100° 23&apos; 10&quot; BT</text>
+                  <text x="153" y="18.5" textAnchor="middle">GRID GEOGRAFIS WGS 84</text>
+                  <text x="290" y="18.5" textAnchor="end">100° 24&apos; 05&quot; BT</text>
+                </g>
+
+                <rect x="10" y="23" width="286" height="254" fill="url(#case-grid)" />
+                <ellipse cx="75" cy="95" rx="68" ry="40" fill="#254f3e" opacity=".7" />
+                <ellipse cx="235" cy="220" rx="78" ry="45" fill="#254f3e" opacity=".75" />
+                <path d="M10 196 Q98 164 176 190 T296 172" stroke="#60a5fa" strokeWidth="4.5" fill="none" opacity=".82" />
+                <path d="M46 23 L118 277" stroke="#e2e8f0" strokeWidth="2.5" strokeDasharray="6 4" opacity=".42" />
+                <polygon points="94,92 214,76 248,150 194,210 104,188" fill="rgba(245,158,11,0.3)" stroke="#f59e0b" strokeWidth="2.2" strokeLinejoin="round" />
+                <circle cx="94" cy="92" r="5" fill="#dc2626" stroke="#fff" strokeWidth="1.6" />
+                <circle cx="214" cy="76" r="5" fill="#dc2626" stroke="#fff" strokeWidth="1.6" />
+                <circle cx="248" cy="150" r="5" fill="#dc2626" stroke="#fff" strokeWidth="1.6" />
+                <rect x="115" y="124" width="106" height="20" rx="5" fill="rgba(255,255,255,0.94)" stroke="#f59e0b" strokeWidth=".8" />
+                <text x="168" y="137" textAnchor="middle" fontFamily={SHEET_SANS} fontSize="7.4" fontWeight="bold" fill="#0f172a">Bidang Tanah Kaum (1,42 ha)</text>
+
+                <line x1="65" y1="74" x2="94" y2="92" stroke="#10b981" strokeWidth="1.6" strokeDasharray="3 2" />
+                <rect x="20" y="30" width="90" height="50" rx="4" fill="#fff" stroke="#0b7a56" strokeWidth="1.4" />
+                <rect x="24" y="34" width="82" height="28" rx="2" fill="url(#case-aoi-bg)" />
+                <rect x="61" y="47" width="8" height="12" fill="#e2e8f0" stroke="#334155" strokeWidth=".8" />
+                <text x="65" y="73" textAnchor="middle" fontFamily={SHEET_SANS} fontSize="6.4" fontWeight="bold" fill="#0f172a">AOI 1 · Patok Beton</text>
+
+                <rect x="18" y="254" width="64" height="15" rx="2" fill="rgba(255,255,255,0.92)" stroke="#0f172a" strokeWidth=".7" />
+                <line x1="23" y1="264" x2="53" y2="264" stroke="#0f172a" strokeWidth="1.6" />
+                <text x="58" y="264.5" fontFamily={SHEET_MONO} fontSize="5.8" fontWeight="bold" fill="#0f172a">100 m</text>
+
+                <rect x="10" y="277" width="286" height="13" fill="#f8fafc" stroke="#0f172a" strokeWidth=".9" />
+                <g fontFamily={SHEET_MONO} fontSize="5.4" fontWeight="bold" fill="#1e293b">
+                  <text x="16" y="285.5">100° 23&apos; 10&quot; BT</text>
+                  <text x="153" y="285.5" textAnchor="middle">0° 51&apos; 42&quot; LS · AIR PACAH</text>
+                  <text x="290" y="285.5" textAnchor="end">100° 24&apos; 05&quot; BT</text>
+                </g>
+
+                <rect x="304" y="10" width="146" height="60" fill="#fff" stroke="#0f172a" strokeWidth="1.2" />
+                <text x="377" y="23" textAnchor="middle" fontFamily={SHEET_FONT} fontSize="6.8" fontWeight="bold" fill="#0f172a">PETA KERJA MUSYAWARAH</text>
+                <text x="377" y="34" textAnchor="middle" fontFamily={SHEET_FONT} fontSize="6.8" fontWeight="bold" fill="#0f172a">BATAS TANAH KAUM / ULAYAT</text>
+                <line x1="314" y1="39" x2="440" y2="39" stroke="#cbd5e1" strokeWidth=".8" />
+                <text x="377" y="51" textAnchor="middle" fontFamily={SHEET_SANS} fontSize="8.4" fontWeight="bold" fill="#0b7a56">KEL. AIR PACAH</text>
+                <text x="377" y="62" textAnchor="middle" fontFamily={SHEET_SANS} fontSize="5.5" fill="#475569">KOTA PADANG · SUMATERA BARAT</text>
+
+                <rect x="304" y="76" width="146" height="88" fill="#fff" stroke="#0f172a" strokeWidth="1.2" />
+                <text x="377" y="88" textAnchor="middle" fontFamily={SHEET_FONT} fontSize="6.6" fontWeight="bold" fill="#0f172a">LEGENDA</text>
+                <line x1="312" y1="92" x2="442" y2="92" stroke="#e2e8f0" strokeWidth=".8" />
+                <rect x="313" y="100" width="13" height="8.5" fill="rgba(245,158,11,0.35)" stroke="#f59e0b" strokeWidth="1.4" />
+                <text x="332" y="107" fontFamily={SHEET_SANS} fontSize="6.5" fill="#0f172a">Perkiraan Bidang Tanah</text>
+                <circle cx="319.5" cy="120.5" r="3.8" fill="#dc2626" />
+                <text x="332" y="123" fontFamily={SHEET_SANS} fontSize="6.5" fill="#0f172a">Titik Patok &amp; Foto AOI</text>
+                <line x1="313" y1="136" x2="326" y2="136" stroke="#60a5fa" strokeWidth="2.8" />
+                <text x="332" y="138.5" fontFamily={SHEET_SANS} fontSize="6.5" fill="#0f172a">Batas Alam / Sungai</text>
+                <text x="313" y="155" fontFamily={SHEET_SANS} fontSize="5.8" fill="#64748b">Peta Dasar: Citra Satelit · Skala 1:2.500</text>
+
+                <rect x="304" y="170" width="146" height="70" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.2" />
+                <text x="312" y="183" fontFamily={SHEET_SANS} fontSize="6" fontWeight="bold" fill="#0f172a">Keterangan &amp; Disclaimer:</text>
+                <text x="312" y="195" fontFamily={SHEET_SANS} fontSize="5.5" fill="#334155">Peta kerja indikatif untuk identifikasi</text>
+                <text x="312" y="204" fontFamily={SHEET_SANS} fontSize="5.5" fill="#334155">awal &amp; musyawarah KAN/kelurahan,</text>
+                <text x="312" y="213" fontFamily={SHEET_SANS} fontSize="5.5" fill="#334155">bukan dokumen ukur kadastral resmi.</text>
+                <text x="312" y="229" fontFamily={SHEET_SANS} fontSize="5.3" fill="#64748b">Sumber: Batas BIG &amp; Survei Lapangan</text>
+
+                <rect x="304" y="246" width="146" height="44" fill="#fff" stroke="#0f172a" strokeWidth="1.2" />
+                <text x="377" y="258" textAnchor="middle" fontFamily={SHEET_SANS} fontSize="5.8" fill="#334155">Diketahui Mamak Kepala Waris / KAN</text>
+                <line x1="334" y1="280" x2="420" y2="280" stroke="#0f172a" strokeWidth=".8" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {PAID_FEATURES_ENABLED && (
         <section id="harga" className="gl-sect gl-sect--tint">
           <div className="gl-wrap">
@@ -375,6 +516,51 @@ export function HomePage({
       </section>
 
       <SiteFooter goTo={goTo} openApp={() => { setNavOpen(false); onOpenApp(); }} />
+
+      {caseArticleOpen && (
+        <div className="gl-case-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="case-article-title" onClick={() => setCaseArticleOpen(false)}>
+          <div className="gl-case-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="gl-case-modal__head">
+              <div>
+                <span className="gl-audcard__tag">Panduan &amp; Studi Kasus Kota Padang</span>
+                <h2 id="case-article-title">Mengurai Benang Kusut Batas Tanah Ulayat di Padang: Pentingnya Peta Kerja Visual Sebelum Pengukuran Resmi</h2>
+              </div>
+              <button type="button" className="gl-iconbtn" onClick={() => setCaseArticleOpen(false)} aria-label="Tutup panduan">
+                <Icon name="x" size={18} />
+              </button>
+            </div>
+            <div className="gl-case-modal__body">
+              <p>Persoalan pertanahan di Kota Padang memiliki karakteristik unik. Di balik pesatnya pembangunan di wilayah seperti Koto Tangah, Pauh, maupun Kuranji, terdapat dinamika penguasaan lahan yang bersinggungan langsung dengan hukum adat Minangkabau. Tanpa dokumentasi spasial awal yang jelas, musyawarah kaum maupun pemberkasan administrasi sering menemui jalan buntu.</p>
+
+              <h3>A. Tiga Akar Masalah Utama Bidang Tanah di Padang</h3>
+              <ul>
+                <li><strong>Kompleksitas Tanah Ulayat (Pusako Tinggi &amp; Kaum):</strong> Dikuasai secara komunal berdasarkan garis keturunan matrilineal; konflik kerap muncul saat peralihan hak, gadai, atau pengajuan sertipikat tanpa konsensus penuh kaum dan <em>mamak kepala waris</em>.</li>
+                <li><strong>Tumpang Tindih Batas &amp; Klaim Penguasaan Fisik:</strong> Perbedaan antara batas alam turun-temurun (pohon, parit, pematang) dan kondisi fisik terkini memicu klaim ganda.</li>
+                <li><strong>Kendala Administrasi Pengadaan Tanah:</strong> Ganti rugi dan pembebasan lahan sering tertunda akibat ketidakcocokan antara data fisik lapangan, catatan PBB, dan surat keterangan adat.</li>
+              </ul>
+
+              <h3>B. Mengapa Peta Situasi Awal Krusial bagi KAN dan Kelurahan?</h3>
+              <p>Sebelum BPN melakukan pengukuran kadastral resmi (seperti PTSL atau pengukuran rutin), tahap paling menentukan terjadi di musyawarah kaum, verifikasi Kerapatan Adat Nagari (KAN), dan kelurahan. Sketsa coretan tangan tidak memiliki skala, arah mata angin, maupun bukti visual patok di lapangan.</p>
+
+              <h3>C. Langkah Praktis Menyusun Peta Kerja di Peta Kilat</h3>
+              <ol>
+                <li><strong>Pilih Wilayah Administrasi Spesifik:</strong> Pilih Provinsi Sumatera Barat → Kota Padang → Kelurahan lokasi objek tanah (misalnya Air Pacah, Lubuk Minturun, atau Kapalo Koto).</li>
+                <li><strong>Aktifkan Peta Dasar Citra Satelit:</strong> Cocokkan objek fisik nyata (atap bangunan, jalan setapak, irigasi, batas kebun) dengan <em>ranji</em> kaum.</li>
+                <li><strong>Tandai Batas &amp; Patok dengan Titik AOI + Foto Lapangan:</strong> Sematkan foto patok beton, plang tanah kaum, atau batas sungai langsung pada koordinat serta gambar poligon bidang tanah untuk estimasi luas.</li>
+                <li><strong>Lengkapi Identitas, Disclaimer &amp; Unduh PDF A4:</strong> Pilih preset judul pertanahan, aktifkan disclaimer indikatif, lalu unduh PDF A4 atau PNG resolusi tinggi.</li>
+              </ol>
+
+              <div className="gl-case-disclaimer">
+                <strong>Disclaimer Hukum:</strong> Peta yang disusun melalui Peta Kilat menggunakan batas administrasi indikatif dari Badan Informasi Geospasial (BIG) dan berfungsi sebagai <strong>peta kerja/sketsa pendukung visual awal</strong>, bukan merupakan alat bukti kepemilikan hak atas tanah maupun pengganti Surat Ukur resmi dari Kementerian ATR/BPN.
+              </div>
+            </div>
+            <div className="gl-case-modal__foot">
+              <button type="button" className="gl-btn" onClick={() => setCaseArticleOpen(false)}>Tutup</button>
+              <button type="button" className="gl-btn gl-btn--primary" onClick={() => { setCaseArticleOpen(false); onOpenApp(); }}>Mulai Buat Peta Kerja</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

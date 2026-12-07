@@ -68,6 +68,7 @@ interface Props {
   riwayatPeta: string;
   catatanPeta: string;
   hakCipta: boolean;
+  showDisclaimer: boolean;
   showTtd: boolean;
   ttdTempatTanggal: string;
   penandatangan: Penandatangan[];
@@ -262,6 +263,11 @@ export function MapSheet(p: Props) {
       <div style={{ marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #ccc', textAlign: 'center', fontSize: '7.5px', color: '#444', fontFamily: fontSub }}>
         Disusun oleh <b>{p.pembuatPeta}</b> · {p.tahunPeta}
       </div>
+      {p.showDisclaimer && (
+        <div style={{ marginTop: '3px', paddingTop: '3px', borderTop: '1px dashed #cbd5e1', fontSize: '6.3px', lineHeight: 1.25, color: '#475569', fontStyle: 'italic', fontFamily: fontSub }}>
+          Peta ini merupakan peta kerja indikatif untuk keperluan identifikasi awal dan bukan merupakan dokumen pengukuran kadastral resmi.
+        </div>
+      )}
     </Panel>
   );
 
@@ -355,6 +361,11 @@ export function MapSheet(p: Props) {
         <div><b>Sumber Data:</b> {p.sumberData}</div>
         {p.riwayatPeta.trim() && <div><b>Riwayat Peta:</b> {p.riwayatPeta}</div>}
         {p.catatanPeta.trim() && <div><b>Catatan:</b> {p.catatanPeta}</div>}
+        {p.showDisclaimer && (
+          <div style={{ marginTop: '3px', paddingTop: '3px', borderTop: '1px dashed #cbd5e1', fontSize: '6.3px', lineHeight: 1.25, color: '#475569', fontStyle: 'italic' }}>
+            Peta ini merupakan peta kerja indikatif untuk keperluan identifikasi awal dan bukan merupakan dokumen pengukuran kadastral resmi.
+          </div>
+        )}
       </div>
 
       {ttdBlock}
