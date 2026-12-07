@@ -26,6 +26,8 @@ import { ColorField, CompassRose, Icon, RangeField, SearchSelect, SheetSkeleton,
 import { HomePage } from './components/HomePage';
 import { CustomLayersSection } from './components/CustomLayersSection';
 import { AoiSection } from './components/AoiSection';
+import { DrawSection } from './components/DrawSection';
+import { type DrawKind, type DrawnItem, drawnBbox, syncDrawnToMap } from './geoDraw';
 import { MapSheet } from './components/MapSheet';
 import './app.css';
 
@@ -66,7 +68,7 @@ export default function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({
-    lokasi: true, custom: false, dasar: false, simbol: false, gee: false, aoi: false, identitas: false, layout: false,
+    lokasi: true, custom: false, dasar: false, simbol: false, gee: false, aoi: false, draw: false, identitas: false, layout: false,
   });
   const toggleSec = (k: string) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
 
@@ -203,6 +205,45 @@ export default function App() {
   const aoiListRef = useRef<AoiItem[]>([]); aoiListRef.current = aoiList;
   const isAddingAoiRef = useRef(false); isAddingAoiRef.current = isAddingAoi;
   const aoiMarkersMapRef = useRef<Map<string, { pointMarker: maplibregl.Marker; calloutMarker?: maplibregl.Marker; bendMarker?: maplibregl.Marker }>>(new Map());
+  const [drawnItems, setDrawnItems] = useState<DrawnItem[]>([]);
+  const [drawMode, setDrawMode] = useState<DrawKind | null>(null);
+  const [draftCoords, setDraftCoords] = useState<[number, number][]>([]);
+  const drawModeRef = useRef<DrawKind | null>(null); drawModeRef.current = drawMode;
+  const draftCoordsRef = useRef<[number, number][]>([]); draftCoordsRef.current = draftCoords;
+  const drawnItemsRef = useRef<DrawnItem[]>([]); drawnItemsRef.current = drawnItems;
+  const finishDrawRef = useRef<() => void>(() => {});
+  const addAoiAtRef = useRef<(lng: number, lat: number, opts?: { title?: string; imageUrl?: string }) => void>(() => {});
+
+  const addAoiAt = (lng: number, lat: number, opts?: { title?: string; imageUrl?: string }, pan = false) => {
+    const newAoi: AoiItem = {
+      id: 'aoi-' + Date.now(), title: opts?.title || `AOI ${aoiListRef.current.length + 1}`, lng, lat,
+      color: '#dc2626', icon: DEFAULT_AOI_ICON, imageUrl: opts?.imageUrl || '', imageCaption: '',
+      calloutLng: Number((lng + 0.0035).toFixed(6)), calloutLat: Number((lat + 0.0025).toFixed(6)),
+      showCallout: true, showInLegend: true, legendLabel: '', iconImageUrl: '',
+      lineTone: 'white', bendLng: null, bendLat: null,
+    };
+    setAoiList((prev) => [...prev, newAoi]);
+    setSelectedAoiId(newAoi.id);
+    setOpenSec((p) => ({ ...p, aoi: true }));
+    if (pan && mapInstance.current) mapInstance.current.flyTo({ center: [lng, lat], zoom: Math.max(mapInstance.current.getZoom(), 15), duration: 600 });
+  };
+  addAoiAtRef.current = (lng, lat, opts) => addAoiAt(lng, lat, opts, true);
+
+  const finishDraw = () => {
+    const kind = drawModeRef.current;
+    const pts = draftCoordsRef.current;
+    if (!kind || pts.length < (kind === 'line' ? 2 : 3)) return;
+    const item: DrawnItem = {
+      id: 'drw-' + Date.now(),
+      name: `${kind === 'line' ? 'Garis' : 'Poligon'} ${drawnItemsRef.current.length + 1}`,
+      kind, coords: pts, color: kind === 'line' ? '#2563eb' : '#0b7a56',
+      strokeWidth: kind === 'line' ? 3 : 2, fillOpacity: 0.35, showInLegend: true,
+    };
+    setDrawnItems((prev) => [...prev, item]);
+    setDrawMode(null);
+    setDraftCoords([]);
+  };
+  finishDrawRef.current = finishDraw;
 
   const hasCustomData = customLayers.length > 0;
   const wilayahSiap = (!!selectedKab && !loadingKab && listDesa.length > 0) || hasCustomData;
@@ -405,22 +446,20 @@ export default function App() {
       updateMapMetrics(map);
       updateLeaderLinesGeoJson(aoiListRef.current);
       syncCustomLayersToMap(map, customLayersRef.current);
+      syncDrawnToMap(map, drawnItemsRef.current, drawModeRef.current, draftCoordsRef.current);
     });
     map.on('click', (e) => {
-      if (!isAddingAoiRef.current) return;
       const lng = Number(e.lngLat.lng.toFixed(6)), lat = Number(e.lngLat.lat.toFixed(6));
-      const newAoi: AoiItem = {
-        id: 'aoi-' + Date.now(), title: `AOI ${aoiListRef.current.length + 1}`, lng, lat,
-        color: '#dc2626', icon: DEFAULT_AOI_ICON, imageUrl: '', imageCaption: '',
-        calloutLng: Number((lng + 0.0035).toFixed(6)), calloutLat: Number((lat + 0.0025).toFixed(6)),
-        showCallout: true, showInLegend: true, legendLabel: '', iconImageUrl: '',
-        lineTone: 'white', bendLng: null, bendLat: null,
-      };
-      setAoiList((prev) => [...prev, newAoi]);
-      setSelectedAoiId(newAoi.id);
+      if (drawModeRef.current) { setDraftCoords((prev) => [...prev, [lng, lat]]); return; }
+      if (!isAddingAoiRef.current) return;
+      addAoiAtRef.current(lng, lat);
       setIsAddingAoi(false);
-      setOpenSec((p) => ({ ...p, aoi: true }));
       if (window.innerWidth <= 900) setSidebarOpen(true);
+    });
+    map.on('dblclick', (e) => {
+      if (!drawModeRef.current) return;
+      e.preventDefault();
+      finishDrawRef.current();
     });
     mapInstance.current = map;
     (window as any).mapInstance = map;
@@ -607,12 +646,16 @@ export default function App() {
     } finally { setCustomBusy(false); }
   };
 
-  // --- SINKRONISASI MARKER AOI ---
+  // --- SINKRONISASI MARKER AOI & GAMBAR ---
   useEffect(() => {
     const map = mapInstance.current;
     if (!map) return;
-    try { map.getCanvas().style.cursor = isAddingAoi ? 'crosshair' : ''; } catch { }
-  }, [isAddingAoi]);
+    try { map.getCanvas().style.cursor = (isAddingAoi || drawMode) ? 'crosshair' : ''; } catch { }
+  }, [isAddingAoi, drawMode]);
+
+  useEffect(() => {
+    if (mapInstance.current) syncDrawnToMap(mapInstance.current, drawnItems, drawMode, draftCoords);
+  }, [drawnItems, drawMode, draftCoords]);
 
   useEffect(() => {
     const map = mapInstance.current;
@@ -1080,12 +1123,31 @@ export default function App() {
                 <AoiSection
                   step={GEE_LAYERS_ENABLED ? 6 : 5} locked={!wilayahSiap} open={!!openSec.aoi} onToggle={() => toggleSec('aoi')}
                   aoiList={aoiList} isAddingAoi={isAddingAoi} selectedAoiId={selectedAoiId} setSelectedAoiId={setSelectedAoiId}
-                  onToggleAddAoi={() => { if (isAddingAoi) { setIsAddingAoi(false); return; } setIsAddingAoi(true); if (window.innerWidth <= 900) setSidebarOpen(false); }}
+                  onToggleAddAoi={() => { if (isAddingAoi) { setIsAddingAoi(false); return; } setDrawMode(null); setDraftCoords([]); setIsAddingAoi(true); if (window.innerWidth <= 900) setSidebarOpen(false); }}
+                  onAddAoiAt={(lng, lat, opts) => addAoiAt(lng, lat, opts, true)}
                   onPatchAoi={patchAoi}
                   onRemoveAoi={(id) => { setAoiList((prev) => prev.filter((it) => it.id !== id)); if (selectedAoiId === id) setSelectedAoiId(null); }}
                 />
 
-                <Section step={GEE_LAYERS_ENABLED ? 7 : 6} locked={!wilayahSiap} title="Identitas dan judul peta" open={!!openSec.identitas} onToggle={() => toggleSec('identitas')}>
+                <DrawSection
+                  step={GEE_LAYERS_ENABLED ? 7 : 6} locked={!wilayahSiap} open={!!openSec.draw} onToggle={() => toggleSec('draw')}
+                  items={drawnItems} drawMode={drawMode} draftCount={draftCoords.length}
+                  onStartDraw={(kind) => { setIsAddingAoi(false); setDrawMode(kind); setDraftCoords([]); if (window.innerWidth <= 900) setSidebarOpen(false); }}
+                  onUndoDraft={() => setDraftCoords((prev) => prev.slice(0, -1))}
+                  onFinishDraw={finishDraw}
+                  onCancelDraw={() => { setDrawMode(null); setDraftCoords([]); }}
+                  onAddFromCoords={(kind, coords, name) => {
+                    const item: DrawnItem = { id: 'drw-' + Date.now(), name, kind, coords, color: kind === 'line' ? '#2563eb' : '#0b7a56', strokeWidth: kind === 'line' ? 3 : 2, fillOpacity: 0.35, showInLegend: true };
+                    setDrawnItems((prev) => [...prev, item]);
+                    const bb = drawnBbox([item]);
+                    if (bb && mapInstance.current) mapInstance.current.fitBounds(bb, { padding: 60, maxZoom: 16, duration: 600 });
+                  }}
+                  onPatch={(id, p) => setDrawnItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...p } : it)))}
+                  onRemove={(id) => setDrawnItems((prev) => prev.filter((it) => it.id !== id))}
+                  onZoom={(it) => { const bb = drawnBbox([it]); if (bb && mapInstance.current) mapInstance.current.fitBounds(bb, { padding: 60, maxZoom: 17, duration: 600 }); }}
+                />
+
+                <Section step={GEE_LAYERS_ENABLED ? 8 : 7} locked={!wilayahSiap} title="Identitas dan judul peta" open={!!openSec.identitas} onToggle={() => toggleSec('identitas')}>
                   <div className="gl-bmgroup">
                     <div className="gl-subhead">Tata letak lembar peta</div>
                     <div className="gl-scaleopts" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }} role="group" aria-label="Tata letak lembar peta">
@@ -1129,7 +1191,7 @@ export default function App() {
                 </Section>
 
                 <Section
-                  step={GEE_LAYERS_ENABLED ? 8 : 7} locked={!wilayahSiap} title="Logo dan tanda tangan"
+                  step={GEE_LAYERS_ENABLED ? 9 : 8} locked={!wilayahSiap} title="Logo dan tanda tangan"
                   open={!!openSec.layout} onToggle={() => toggleSec('layout')}
                   badge={(logoInstansi || logoMitra || showTtd) ? <span className="gl-badge">aktif</span> : <span className="gl-badge">opsional</span>}
                 >
@@ -1226,6 +1288,8 @@ export default function App() {
               inset2Container={inset2Container} showInset2={showInset2}
               user={auth.user} showCoordinateGrid={showCoordinateGrid} coordsDMS={coordsDMS}
               isAddingAoi={isAddingAoi} onCancelAddAoi={() => setIsAddingAoi(false)}
+              drawnItems={drawnItems} drawMode={drawMode} draftCount={draftCoords.length}
+              onFinishDraw={finishDraw} onCancelDraw={() => { setDrawMode(null); setDraftCoords([]); }}
               logoInstansi={logoInstansi} logoMitra={logoMitra}
               judulUtama={judulUtama} namaWilayahJudul={namaWilayahJudul} subJudul={subJudul}
               selectedDesa={selectedDesa} selectedKab={selectedKab} selectedProps={selectedProps}

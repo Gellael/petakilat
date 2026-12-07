@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import type { AuthUser } from '../auth';
 import type { CustomLayerItem } from '../customLayers';
+import type { DrawKind, DrawnItem } from '../geoDraw';
 import {
   type AoiItem, BASEMAP_TILES, type CompassStyle, GEE_LAYERS, GEE_LEGEND,
   type LayoutMode, type Penandatangan, SHEET_FONT, SHEET_MONO, SHEET_NARROW,
@@ -32,6 +33,11 @@ interface Props {
   coordsDMS: { west: string; east: string; north: string; south: string; centerLng: string; centerLat: string };
   isAddingAoi: boolean;
   onCancelAddAoi: () => void;
+  drawnItems: DrawnItem[];
+  drawMode: DrawKind | null;
+  draftCount: number;
+  onFinishDraw: () => void;
+  onCancelDraw: () => void;
   logoInstansi: string;
   logoMitra: string;
   judulUtama: string;
@@ -160,6 +166,14 @@ export function MapSheet(p: Props) {
             <span style={{ color: '#334155' }}>{legendName(aoi, i)}</span>
           </div>
         ))}
+        {p.drawnItems.filter((d) => d.showInLegend).map((d) => (
+          <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+            {d.kind === 'line'
+              ? <div style={{ width: '16px', height: '3px', backgroundColor: d.color, flexShrink: 0 }} />
+              : <div style={{ width: '16px', height: '10px', backgroundColor: d.color, opacity: Math.max(0.35, d.fillOpacity), border: `1.5px solid ${d.color}`, boxSizing: 'border-box', flexShrink: 0 }} />}
+            <span style={{ color: '#334155' }}>{d.name}</span>
+          </div>
+        ))}
         {GEE_LAYERS.filter((l) => p.geeActive[l.key]).map((l) => (
           <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
             <div style={{ width: '16px', height: '9px', boxSizing: 'border-box', flexShrink: 0, ...GEE_LEGEND[l.key].box }} />
@@ -268,6 +282,15 @@ export function MapSheet(p: Props) {
             <div data-export-hide="true" style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, backgroundColor: '#dc2626', color: '#ffffff', padding: '6px 14px', borderRadius: '20px', fontSize: '10px', fontWeight: 'bold', fontFamily: 'Inter, system-ui, sans-serif', boxShadow: '0 4px 12px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
               <span>Klik pada peta untuk menaruh titik AOI</span>
               <button type="button" onClick={p.onCancelAddAoi} style={{ background: '#ffffff', color: '#dc2626', border: 'none', borderRadius: '10px', padding: '2px 8px', fontSize: '9px', fontWeight: 'bold', cursor: 'pointer' }}>Batal</button>
+            </div>
+          )}
+          {p.drawMode && (
+            <div data-export-hide="true" style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, backgroundColor: '#0b7a56', color: '#ffffff', padding: '6px 12px', borderRadius: '20px', fontSize: '10px', fontWeight: 'bold', fontFamily: 'Inter, system-ui, sans-serif', boxShadow: '0 4px 12px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
+              <span>Gambar {p.drawMode === 'line' ? 'garis' : 'poligon'} ({p.draftCount} titik)</span>
+              {p.draftCount >= (p.drawMode === 'line' ? 2 : 3) && (
+                <button type="button" onClick={p.onFinishDraw} style={{ background: '#ffffff', color: '#0b7a56', border: 'none', borderRadius: '10px', padding: '2px 8px', fontSize: '9px', fontWeight: 'bold', cursor: 'pointer' }}>Selesai</button>
+              )}
+              <button type="button" onClick={p.onCancelDraw} style={{ background: 'rgba(255,255,255,0.2)', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '2px 8px', fontSize: '9px', fontWeight: 'bold', cursor: 'pointer' }}>Batal</button>
             </div>
           )}
           {p.showCoordinateGrid && (
