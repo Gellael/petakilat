@@ -5,27 +5,59 @@ import { type Auth, PAKET_KREDIT, PAID_FEATURES_ENABLED, hemat, rupiah, linkWaPa
 import { AVAILABLE_KEYS, SHEET_FONT, SHEET_MONO, SHEET_SANS } from '../mapConfig';
 import { Icon } from './UiPrimitives';
 
-const FMT_KABKOTA = 'lebih dari 500';
-const FMT_DESA = 'lebih dari 80.000';
-const RINGKAS_KABKOTA = '500+';
-const RINGKAS_DESA = '80 ribu+';
-
 const FEATURES = [
-  { icon: 'pin', title: 'Wilayah bertingkat', text: `Pilih provinsi, kabupaten/kota, lalu desa atau kelurahan. Cari desa apa pun di seluruh Indonesia, dari ${FMT_KABKOTA} kabupaten/kota dan ${FMT_DESA} desa dan kelurahan. Batas desa di sekitarnya ikut tampil sebagai konteks.` },
-  { icon: 'file', title: 'Lembar peta otomatis', text: 'Judul, arah utara, skala, legenda, dan metadata tersusun mengikuti wilayah yang Anda pilih.' },
-  { icon: 'layers', title: 'Banyak peta dasar', text: 'Citra satelit, peta terang, mode gelap, jalan, dan topografi. Carto tersedia bila API key gratisnya diisi.' },
-  { icon: 'image', title: 'Titik AOI dan foto', text: 'Tandai lokasi, tempel foto lapangan dengan keterangannya, lalu hubungkan dengan garis penunjuk yang bisa digeser.' },
-  { icon: 'compass', title: 'Peta inset', text: 'Inset menunjukkan letak desa terhadap wilayah sekitarnya, dengan peta dasar yang bisa dipilih sendiri.' },
-  { icon: 'download', title: 'Ekspor siap cetak', text: 'Unduh PNG resolusi tinggi atau PDF A4 lanskap langsung dari lembar peta.' },
+  {
+    icon: 'pin',
+    title: 'Batas Desa Nasional (BIG + GEE)',
+    text: 'Pilih 38 provinsi, lebih dari 500 kabupaten/kota, dan lebih dari 80.000 desa/kelurahan di seluruh Indonesia menggunakan data BIG skala 1:10.000 Edisi Juni 2026 dengan failover otomatis ke Google Earth Engine.',
+  },
+  {
+    icon: 'file',
+    title: 'Standar Perka BIG 3/2016',
+    text: 'Tersedia 3 preset tata letak: Lanskap, Potret, dan Perka BIG No. 3 Tahun 2016 lengkap dengan muka peta transparan (desa 0%, sekitar 50%), nomor lembar, dan diagram lokasi.',
+  },
+  {
+    icon: 'layers',
+    title: '11 Layer OSM di Google Earth Engine',
+    text: 'Tampilkan layer bangunan, jalan detail, penggunaan lahan, sungai, rel kereta, fasilitas umum, sarana ibadah, SPBU, dan transportasi langsung terpotong batas desa.',
+  },
+  {
+    icon: 'image',
+    title: 'Geotagging EXIF & 592 Ikon Geosiana',
+    text: 'Unggah foto lapangan ber-GPS (EXIF) untuk menaruh titik AOI otomatis lengkap dengan kartu foto, garis penunjuk, dan 592 ikon kartografi Geosiana.',
+  },
+  {
+    icon: 'compass',
+    title: 'Gambar Garis, Poligon & Inset 2 Level',
+    text: 'Gambar garis/poligon langsung di peta atau dari daftar koordinat (hitung panjang & luas otomatis), unggah SHP (.zip)/GeoJSON, serta tampilkan inset Kota + Pulau.',
+  },
+  {
+    icon: 'download',
+    title: 'Ekspor Siap Cetak hingga 600 DPI',
+    text: 'Unduh lembar peta bersih tanpa watermark dalam format PNG (150, 300, 600 DPI) atau PDF A4 Lanskap & Potret langsung dari peramban.',
+  },
 ];
 const FEAT_CLASS = ['gl-tile--w4 gl-tile--dark gl-tile--split', '', '', '', '', 'gl-tile--w6 gl-tile--tint gl-tile--split'];
 const FEAT_TONE = ['red', 'teal', 'blue', 'green', 'teal', 'ink'];
 
+const COMPARE_ROWS = [
+  { topic: 'Data batas desa', old: 'Cari & unduh file SHP per provinsi secara manual', now: 'Pilih langsung 80.000+ desa (BIG + GEE failover)' },
+  { topic: 'Tata letak cetak', old: 'Susun Print Composer dari nol setiap kali membuat peta', now: 'Otomatis tersusun (Lanskap, Potret, & Perka BIG 3/2016)' },
+  { topic: 'Layer tematik & foto', old: 'Gabung layer jalan, bangunan, dan foto lapangan satu per satu', now: '11 layer GEE OSM + Geotagging EXIF & 592 ikon Geosiana' },
+  { topic: 'Perangkat & waktu', old: 'Butuh instalasi GIS desktop berat & keahlian khusus', now: '100% di browser, siap cetak PNG 600 DPI / PDF dalam menit' },
+];
+
+const AUDIENCE = [
+  { tag: 'Pemerintahan', title: 'Perangkat Desa & Kelurahan', desc: 'Menyusun peta administrasi, sebaran sarana ibadah, fasilitas umum, dan batas wilayah untuk profil maupun perencanaan desa.' },
+  { tag: 'Akademik & KKN', title: 'Mahasiswa KKN & Peneliti', desc: 'Membuat peta lokasi kegiatan, dokumentasi titik geotag lapangan, dan lampiran peta skripsi berstandar kartografi.' },
+  { tag: 'Teknis & Spasial', title: 'Perencana & Praktisi SIG', desc: 'Mengunggah layer SHP/GeoJSON tematik, menggambar poligon/garis dari koordinat, serta mengekspor layout cetak resolusi tinggi.' },
+];
+
 const STEPS = [
-  { title: 'Pilih wilayah', text: 'Tentukan provinsi, kabupaten/kota, dan desa atau unggah file SHP/GeoJSON.' },
-  { title: 'Atur tampilan', text: 'Pilih peta dasar, warna isi, garis batas, dan label.' },
-  { title: 'Tambah titik dan foto', text: 'Tandai lokasi penting dan lampirkan foto beserta keterangannya.' },
-  { title: 'Unduh hasil', text: 'Periksa lembar peta, lalu ekspor sebagai PNG atau PDF.' },
+  { title: 'Pilih wilayah / unggah SHP', text: 'Tentukan provinsi, kabupaten/kota, dan desa atau unggah file SHP (.zip) / GeoJSON Anda sendiri.' },
+  { title: 'Aktifkan layer & simbologi', text: 'Pilih peta dasar, atur gaya muka peta Perka BIG, dan aktifkan 11 layer OSM Google Earth Engine.' },
+  { title: 'Geotag foto & gambar objek', text: 'Taruh titik AOI dari foto EXIF GPS, pilih ikon Geosiana, atau gambar garis/poligon sesuai koordinat.' },
+  { title: 'Pilih layout & unduh', text: 'Atur tata letak Lanskap, Potret, atau Perka BIG 3/2016 lalu ekspor PNG 600 DPI atau PDF A4.' },
 ];
 
 const PACK_ITEMS = PAKET_KREDIT.map((p) => ({
@@ -35,35 +67,30 @@ const PACK_ITEMS = PAKET_KREDIT.map((p) => ({
 const RINGKAS_PAKET = PAKET_KREDIT.map((p) => `${rupiah(p.harga)} untuk ${p.kredit} kredit`).join(', ');
 const PLANS = [{
   id: 'kredit', name: 'Paket kredit', price: 'Rp20.000', unit: 'per kredit', hi: true, badge: 'Paling hemat',
-  blurb: 'Bayar sesuai pemakaian. Satu kredit untuk satu kali ekspor PNG atau PDF. Menyusun peta tidak mengurangi kredit, tetapi saldo minimal 1 kredit dibutuhkan untuk memilih wilayah.',
+  blurb: 'Bayar sesuai pemakaian. Satu kredit untuk satu kali ekspor PNG atau PDF.',
   feats: ['Ekspor tanpa watermark', 'Resolusi cetak penuh', 'Kredit berlaku 12 bulan'],
   packs: PACK_ITEMS, cta: 'Pesan lewat WhatsApp',
 }];
 
 const SPECS = [
-  { k: 'Batas wilayah', v: 'Batas administrasi desa/kelurahan dari Badan Informasi Geospasial (BIG).' },
-  { k: 'Cakupan data', v: `Sabang sampai Merauke: 38 provinsi, ${FMT_KABKOTA} kabupaten/kota, dan ${FMT_DESA} desa/kelurahan.` },
-  { k: 'Penyimpanan data', v: 'Google Earth Engine (GEE).' },
-  { k: 'Peta dasar', v: 'Esri (citra, jalan, topografi, kanvas abu-abu), OpenStreetMap, OpenTopoMap, serta Carto (Positron, Voyager, Dark Matter).' },
-  { k: 'Penggambaran peta', v: 'MapLibre GL JS. Luas dan batas tampilan dihitung dengan Turf.js.' },
-  { k: 'Koordinat', v: 'Geografis WGS 84.' },
-  { k: 'Skala', v: 'Dihitung dari zoom dan lintang dengan asumsi layar 96 DPI.' },
-  { k: 'Luas wilayah', v: 'Memakai atribut LUAS.' },
-  { k: 'Ekspor', v: 'PNG lewat html-to-image, PDF A4 lanskap lewat jsPDF.' },
+  { k: 'Batas wilayah', v: 'Batas administrasi provinsi, kabupaten/kota, dan kelurahan/desa resmi Badan Informasi Geospasial (BIG) skala 1:10.000 Edisi Juni 2026.' },
+  { k: 'Cakupan data', v: '38 provinsi, lebih dari 500 kabupaten/kota, dan lebih dari 80.000 desa/kelurahan di seluruh Indonesia.' },
+  { k: 'Orkestrasi GEE & BIG', v: 'Backend Rust (Axum) dengan failover otomatis BIG ArcGIS REST ↔ Google Earth Engine + 67 asset OSM.' },
+  { k: 'Standar tata letak', v: 'Mendukung Lanskap A4, Potret A4, serta spesifikasi Perka BIG Nomor 3 Tahun 2016 (muka peta 0%/50% & panel resmi).' },
+  { k: 'Peta dasar & inset', v: `${AVAILABLE_KEYS.length} pilihan basemap (Esri, OSM, OpenTopoMap, Carto) serta peta inset 2 level (Kota/Kabupaten & Pulau).` },
+  { k: 'Geoproses & geotag', v: 'MapLibre GL JS (WebGL), Turf.js (luas, panjang, masking), shpjs (SHP .zip), serta pembaca EXIF GPS langsung di browser.' },
+  { k: 'Simbol & gambar', v: '592 ikon kartografi Geosiana Marker v1.0 serta fitur gambar garis/poligon interaktif dan input daftar koordinat.' },
+  { k: 'Ekspor siap cetak', v: 'PNG (150, 300, 600 DPI dengan metadata fisik pHYs) dan PDF A4 Lanskap/Potret via html-to-image & jsPDF.' },
 ];
 
 const FAQS = [
-  { q: 'Apakah titik AOI dan foto saya tersimpan?', a: 'Tidak. Titik, foto, dan pengaturan hanya ada di browser selama halaman terbuka. Ekspor ke PNG atau PDF sebelum menutup atau memuat ulang halaman.' },
-  { q: 'Seberapa akurat skala pada peta?', a: 'Skala dihitung dari zoom dan lintang peta dengan asumsi layar 96 DPI. Ukuran akhir di kertas bergantung pada hasil ekspor dan pengaturan cetak.' },
-  { q: 'Dari mana data batas desa berasal?', a: 'Dari Badan Informasi Geospasial (BIG), disimpan di GEE dan disajikan lewat server API.' },
-  { q: 'Berapa banyak wilayah yang tersedia?', a: `Tersedia ${FMT_KABKOTA} kabupaten/kota dan ${FMT_DESA} desa/kelurahan di seluruh Indonesia.` },
-  { q: 'Daftar provinsi tidak muncul. Apa yang harus dilakukan?', a: 'Aplikasi mengambil data wilayah dari server API. Pastikan internet anda berjalan lancar, lalu tekan coba lagi atau refresh browser anda.' },
-  { q: 'Format apa saja yang bisa diunduh?', a: 'PNG resolusi tinggi dan PDF A4 lanskap.' },
+  { q: 'Apa keunggulan Petakilat dibanding menyusun peta di QGIS atau ArcGIS?', a: 'Anda tidak perlu mengunduh data batas desa se-Indonesia secara manual atau mengatur Print Composer dari nol. Wilayah, legenda, skala, grid koordinat WGS 84, inset 2 level, dan format Perka BIG 3/2016 tersusun otomatis di browser.' },
+  { q: 'Apakah bisa memasukkan foto geotag dan menggambar garis/poligon sendiri?', a: 'Ya. Di langkah 6 Anda dapat mengunggah foto JPEG ber-GPS (EXIF) untuk menempatkan titik AOI otomatis, dan di langkah 7 Anda bisa menggambar garis/poligon langsung di peta atau dari daftar koordinat.' },
+  { q: 'Dari mana data batas desa dan layer tematik berasal?', a: 'Batas administrasi provinsi, kabupaten/kota, dan desa berasal dari layanan resmi BIG skala 1:10.000 Edisi Juni 2026 dengan cadangan Google Earth Engine, sedangkan 11 layer tematik (bangunan, jalan, penggunaan lahan, sungai, fasilitas umum, dll.) ditarik dari 67 asset OSM Indonesia di Google Earth Engine.' },
+  { q: 'Format apa saja yang bisa diunduh dan apakah ada watermark?', a: 'Anda dapat mengunduh PNG (150, 300, atau 600 DPI) serta PDF A4 dalam orientasi Lanskap maupun Potret tanpa watermark.' },
+  { q: 'Apakah titik AOI, foto, dan gambar garis/poligon tersimpan di server?', a: 'Tidak. Seluruh titik AOI, foto lapangan, dan gambar garis/poligon diproses lokal di browser untuk menjaga privasi. Pastikan mengekspor peta ke PNG atau PDF sebelum menutup halaman.' },
   ...(PAID_FEATURES_ENABLED ? [
-    { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}. Semakin besar paketnya, semakin murah harga per kredit.` },
-    { q: 'Bagaimana cara membeli kredit?', a: 'Pilih paket di halaman ini atau di dalam akun Anda. Chat WhatsApp ke admin terbuka dengan pesan pesanan yang sudah terisi. Setelah pembayaran dikonfirmasi, admin menambahkan kredit ke akun Anda.' },
-    { q: 'Apa yang dihitung sebagai satu kredit?', a: 'Satu kali ekspor PNG atau PDF A4 dari satu lembar peta.' },
-    { q: 'Apakah kredit bisa kedaluwarsa?', a: 'Kredit berlaku 12 bulan sejak tanggal pembelian.' },
+    { q: 'Berapa harga kredit?', a: `Satu kredit Rp20.000. Paket yang tersedia: ${RINGKAS_PAKET}.` },
   ] : []),
 ];
 
@@ -167,7 +194,7 @@ export function HomePage({
           </span>
           <span>
             <span className="gl-brand__name" style={{ display: 'block' }}>Peta<em className="gl-brand__acc">kilat</em></span>
-            <span className="gl-brand__sub" style={{ display: 'block' }}>Buat Peta Secepat Kilat</span>
+            <span className="gl-brand__sub" style={{ display: 'block' }}>WebGIS Layout Desa Otomatis</span>
           </span>
         </button>
 
@@ -176,6 +203,7 @@ export function HomePage({
         </button>
 
         <nav className={`gl-nav__links ${navOpen ? 'is-open' : ''}`} aria-label="Navigasi utama">
+          <button type="button" className="gl-link" onClick={() => goTo('keunggulan')}>Keunggulan</button>
           <button type="button" className="gl-link" onClick={() => goTo('fitur')}>Fitur</button>
           <button type="button" className="gl-link" onClick={() => goTo('cara-kerja')}>Cara kerja</button>
           {PAID_FEATURES_ENABLED && <button type="button" className="gl-link" onClick={() => goTo('harga')}>Harga</button>}
@@ -200,46 +228,55 @@ export function HomePage({
           <polygon points="125,0 20,170 95,170 70,320 185,120 108,120" fill="url(#gl-bolt-g)" />
         </svg>
         <div className="gl-hero__copy">
-          <h1>Susun peta administrasi desa yang siap cetak</h1>
-          <p>Petakilat menyusun lembar peta desa atau kelurahan lengkap dengan judul, arah utara, skala, legenda, dan metadata. Pilih wilayah, atur tampilan, lalu unduh sebagai PNG atau PDF A4.</p>
+          <div className="gl-eyebrow"><Icon name="compass" size={14} /> Standar Perka BIG No. 3 Tahun 2016 · 100% Web</div>
+          <h1>Peta administrasi desa siap cetak, tanpa GIS desktop</h1>
+          <p>Petakilat mengotomatisasi penyusunan lembar peta desa se-Indonesia lengkap dengan 11 layer OSM Google Earth Engine, geotagging foto EXIF, 592 ikon Geosiana, gambar garis/poligon, inset 2 level, hingga ekspor PNG 600 DPI &amp; PDF A4.</p>
           <div className="gl-cta">
             <button type="button" className="gl-btn gl-btn--white gl-btn--highlight" onClick={() => { setNavOpen(false); onOpenApp(); }}>Buat peta sekarang</button>
-            <button type="button" className="gl-btn gl-btn--outline" onClick={() => goTo('cara-kerja')}>Lihat cara kerja</button>
+            <button type="button" className="gl-btn gl-btn--outline" onClick={() => goTo('keunggulan')}>Lihat keunggulan</button>
           </div>
-          <ul className="gl-hero__facts">
-            <li><Icon name="check" size={16} /> Sabang sampai Merauke, 38 provinsi</li>
-            <li><Icon name="check" size={16} /> Cari desa apa pun dari {RINGKAS_DESA} desa dan kelurahan</li>
-            <li><Icon name="check" size={16} /> Koordinat WGS 84</li>
-            <li><Icon name="check" size={16} /> {AVAILABLE_KEYS.length} pilihan peta dasar</li>
-            <li><Icon name="check" size={16} /> PNG dan PDF A4</li>
-          </ul>
+          <div className="gl-metrics">
+            <div><b>38 Prov · 500+ Kab/Kota</b><span>80.000+ desa resmi BIG &amp; GEE</span></div>
+            <div><b>11 Layer GEE OSM</b><span>Bangunan, jalan, lahan, POI, sungai</span></div>
+            <div><b>3 Preset Layout</b><span>Lanskap, Potret &amp; Perka BIG 3/2016</span></div>
+            <div><b>600 DPI &amp; PDF A4</b><span>Cetak tajam tanpa watermark</span></div>
+          </div>
         </div>
         <div className="gl-sheet"><HeroSheet /></div>
       </section>
 
-      <section id="tentang" className="gl-sect">
-        <div className="gl-wrap gl-about">
-          <div>
-            <h2>Tentang Petakilat</h2>
-            <p className="gl-lead">Petakilat adalah aplikasi web untuk membuat peta administrasi desa dan kelurahan dengan tata letak kartografi, mengikuti gaya lembar peta cetak seperti pada QGIS Print Composer.</p>
-            <p className="gl-lead">Seluruh proses berjalan di browser: dari memilih wilayah, mengatur simbologi, menambahkan foto lapangan, sampai mengunduh hasilnya.</p>
+      <section id="keunggulan" className="gl-sect">
+        <div className="gl-wrap">
+          <div className="gl-head">
+            <h2>Mengapa Petakilat dibuat?</h2>
+            <p className="gl-lead">Memangkas kerumitan penyusunan peta administrasi desa dari berjam-jam di perangkat lunak desktop menjadi hitungan menit di peramban.</p>
           </div>
-          <dl className="gl-facts">
-            <div><dt>Cakupan</dt><dd>Sabang sampai Merauke, 38 provinsi</dd></div>
-            <div><dt>Yang bisa dicari</dt><dd>{RINGKAS_KABKOTA} kabupaten/kota, {RINGKAS_DESA} desa dan kelurahan</dd></div>
-            <div><dt>Koordinat</dt><dd>Geografis WGS 84</dd></div>
-            <div><dt>Peta dasar</dt><dd>{AVAILABLE_KEYS.length} pilihan</dd></div>
-            <div><dt>Skala</dt><dd>Otomatis dari zoom peta</dd></div>
-            <div><dt>Ekspor</dt><dd>PNG dan PDF A4 lanskap</dd></div>
-          </dl>
+          <div className="gl-compare">
+            {COMPARE_ROWS.map((r) => (
+              <div className="gl-compare__row" key={r.topic}>
+                <div className="gl-compare__topic">{r.topic}</div>
+                <div className="gl-compare__old"><span>Cara Konvensional</span>{r.old}</div>
+                <div className="gl-compare__new"><span>Dengan Petakilat</span>{r.now}</div>
+              </div>
+            ))}
+          </div>
+          <div className="gl-audience">
+            {AUDIENCE.map((a) => (
+              <article className="gl-audcard" key={a.title}>
+                <span className="gl-audcard__tag">{a.tag}</span>
+                <h3>{a.title}</h3>
+                <p>{a.desc}</p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
       <section id="fitur" className="gl-sect gl-sect--tint">
         <div className="gl-wrap">
           <div className="gl-head">
-            <h2>Semua yang dibutuhkan satu lembar peta</h2>
-            <p className="gl-lead">Dari pemilihan wilayah sampai berkas siap cetak, tanpa perangkat lunak tambahan.</p>
+            <h2>Semua instrumen kartografi dalam satu lembar kerja</h2>
+            <p className="gl-lead">Dirancang khusus untuk produksi peta administrasi dan tematik desa secara cepat, akurat, dan siap cetak.</p>
           </div>
           <div className="gl-bento">
             {FEATURES.map((f, i) => (
@@ -253,10 +290,10 @@ export function HomePage({
                   <div className="gl-cascade" aria-hidden="true">
                     <div><small>Provinsi</small><b>Bengkulu</b></div>
                     <div><small>Kabupaten/kota</small><b>Kota Bengkulu</b></div>
-                    <div><small>Desa/kelurahan</small><b>Betungan</b></div>
+                    <div><small>Desa/kelurahan</small><b>Kebun Keling</b></div>
                   </div>
                 )}
-                {i === 5 && <div className="gl-fmt" aria-hidden="true"><span>PNG</span><span>PDF A4</span></div>}
+                {i === 5 && <div className="gl-fmt" aria-hidden="true"><span>PNG 600 DPI</span><span>PDF A4</span></div>}
               </div>
             ))}
           </div>
@@ -266,8 +303,8 @@ export function HomePage({
       <section id="cara-kerja" className="gl-sect">
         <div className="gl-wrap">
           <div className="gl-head">
-            <h2>Cara kerja</h2>
-            <p className="gl-lead">Empat langkah dari wilayah kosong sampai peta siap cetak.</p>
+            <h2>Alur pembuatan peta</h2>
+            <p className="gl-lead">Empat langkah terstruktur dari memilih wilayah hingga berkas siap cetak.</p>
           </div>
           <ol className="gl-flow">
             {STEPS.map((st, i) => (
@@ -318,17 +355,17 @@ export function HomePage({
         </section>
       )}
 
-      <section id="metodologi" className="gl-sect">
+      <section id="metodologi" className="gl-sect gl-sect--tint">
         <div className="gl-wrap">
           <div className="gl-head">
-            <h2>Data dan metodologi</h2>
-            <p className="gl-lead">Dari mana data berasal dan bagaimana hasilnya dihitung.</p>
+            <h2>Arsitektur, data, dan metodologi</h2>
+            <p className="gl-lead">Dibangun dengan Rust (Axum), React, MapLibre GL JS, Turf.js, serta integrasi data BIG &amp; Google Earth Engine.</p>
           </div>
           <dl className="gl-spec">{SPECS.map((sp) => <div key={sp.k}><dt>{sp.k}</dt><dd>{sp.v}</dd></div>)}</dl>
         </div>
       </section>
 
-      <section id="faq" className="gl-sect gl-sect--tint">
+      <section id="faq" className="gl-sect">
         <div className="gl-wrap">
           <div className="gl-head"><h2>Pertanyaan yang sering diajukan</h2></div>
           <div className="gl-faq">

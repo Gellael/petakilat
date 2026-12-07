@@ -97,13 +97,13 @@ export default function App() {
   const [judulUtama, setJudulUtama] = useState('PETA ADMINISTRASI DESA');
   const [namaWilayahJudul, setNamaWilayahJudul] = useState('');
   const [subJudul, setSubJudul] = useState('KABUPATEN BENGKULU UTARA - PROVINSI BENGKULU');
-  const [sumberData, setSumberData] = useState('Badan Informasi Geospasial (BIG) & WebGIS');
+  const [sumberData, setSumberData] = useState('Badan Informasi Geospasial (BIG) Edisi Juni 2026 & WebGIS');
   const [pembuatPeta, setPembuatPeta] = useState('Laboratorium SIG & Informatika');
   const [tahunPeta, setTahunPeta] = useState('2026');
   const [nomorLembar, setNomorLembar] = useState('1101-01');
   const [edisiPeta, setEdisiPeta] = useState('Edisi 1 - 2026');
   const [alamatInstansi, setAlamatInstansi] = useState('');
-  const [riwayatPeta, setRiwayatPeta] = useState('Kompilasi Batas Desa BIG 1:10.000');
+  const [riwayatPeta, setRiwayatPeta] = useState('Kompilasi Batas Desa BIG 1:10.000 Edisi Juni 2026');
   const [catatanPeta, setCatatanPeta] = useState('');
   const [hakCipta, setHakCipta] = useState(true);
   const [logoInstansi, setLogoInstansi] = useState('');
