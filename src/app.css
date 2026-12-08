@@ -245,7 +245,7 @@
 .gl-nav__toggle{display:none;border-color:rgba(255,255,255,.4);background:transparent;color:#fff}
 .gl-nav__toggle:hover{background:rgba(255,255,255,.12)}
 
-.gl-hero{position:relative;overflow:hidden;margin-top:-72px;min-height:100svh;padding:112px clamp(16px,5vw,64px) 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(28px,5vw,72px);align-items:center;color:#fff;border-radius:0 0 clamp(24px,4vw,56px) clamp(24px,4vw,56px);
+.gl-hero{position:relative;overflow:hidden;margin-top:-72px;min-height:100svh;padding:112px clamp(16px,5vw,64px) 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(28px,5vw,72px);align-items:center;color:#fff;border-radius:0;
   background:
     linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
     linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
