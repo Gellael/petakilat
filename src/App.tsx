@@ -66,7 +66,6 @@ export default function App() {
     }
   }, [auth.loading, auth.user, activePage]);
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({
     lokasi: true, custom: false, dasar: false, simbol: false, gee: false, aoi: false, draw: false, identitas: false, layout: false,
   });
@@ -455,7 +454,6 @@ export default function App() {
       if (!isAddingAoiRef.current) return;
       addAoiAtRef.current(lng, lat);
       setIsAddingAoi(false);
-      if (window.innerWidth <= 900) setSidebarOpen(true);
     });
     map.on('dblclick', (e) => {
       if (!drawModeRef.current) return;
@@ -479,13 +477,22 @@ export default function App() {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
       const sz = sheetSize(layoutModeRef.current);
-      setSheetScale(Math.max(0.2, Number(Math.min(1, (w - (w < 640 ? 24 : 40)) / sz.w, (h - (w < 640 ? 24 : 40)) / sz.h).toFixed(3))));
+      const mobile = window.matchMedia('(max-width: 900px)').matches;
+      // Mobile: lembar peta mengikuti lebar layar (dibatasi maks. 50% tinggi layar) dan kontainer
+      // menyesuaikan tinggi lembar, sehingga peta tetap di atas dan panel di bawah bisa digulir.
+      const fit = mobile
+        ? Math.min(1, (w - 24) / sz.w, (window.innerHeight * 0.5 - 24) / sz.h)
+        : Math.min(1, (w - (w < 640 ? 24 : 40)) / sz.w, (h - (w < 640 ? 24 : 40)) / sz.h);
+      setSheetScale(Math.max(0.2, Number(fit.toFixed(3))));
     };
     calc();
+    let lastW = window.innerWidth;
+    const onResize = () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; calc(); } };
+    window.addEventListener('resize', onResize);
     const id = requestAnimationFrame(() => { mapInstance.current?.resize(); insetInstance.current?.resize(); refreshInset(); });
     const ro = new ResizeObserver(calc);
     ro.observe(el);
-    return () => { cancelAnimationFrame(id); ro.disconnect(); };
+    return () => { cancelAnimationFrame(id); ro.disconnect(); window.removeEventListener('resize', onResize); };
   }, [layoutMode]);
 
   // --- PETA INSET (1: LINGKUP KABUPATEN/KOTA, 2: LINGKUP PULAU) ---
@@ -945,9 +952,7 @@ export default function App() {
       )}
 
       <div className="gl-app" style={{ display: activePage === 'admin-map' ? 'flex' : 'none' }}>
-        {sidebarOpen && <div className="gl-backdrop" onClick={() => setSidebarOpen(false)} />}
-
-        <aside className={`gl-side ${sidebarOpen ? 'is-open' : ''}`} aria-label="Panel pengaturan peta">
+        <aside className="gl-side" aria-label="Panel pengaturan peta">
           <div className="gl-side__head">
             <button type="button" className="gl-iconbtn" onClick={() => setActivePage('home')} aria-label="Kembali ke beranda" title="Kembali ke beranda">
               <Icon name="arrow-left" size={18} />
@@ -961,11 +966,9 @@ export default function App() {
                 ? <><Icon name="bolt" size={13} /> {auth.user?.role === 'admin' ? '∞' : auth.user?.kredit ?? 0} kredit</>
                 : <><UserCircle size={15} /> {auth.user?.nama || 'Akun'}</>}
             </button>
-            <button type="button" className="gl-iconbtn gl-side__close" onClick={() => setSidebarOpen(false)} aria-label="Tutup panel">
-              <Icon name="x" size={18} />
-            </button>
           </div>
 
+          <div className="gl-side__scroll">
           <div className="gl-side__body" aria-busy={auth.loading || undefined}>
             {auth.loading ? <SideSkeleton /> : (
               <>
@@ -1124,7 +1127,7 @@ export default function App() {
                 <AoiSection
                   step={GEE_LAYERS_ENABLED ? 6 : 5} locked={!wilayahSiap} open={!!openSec.aoi} onToggle={() => toggleSec('aoi')}
                   aoiList={aoiList} isAddingAoi={isAddingAoi} selectedAoiId={selectedAoiId} setSelectedAoiId={setSelectedAoiId}
-                  onToggleAddAoi={() => { if (isAddingAoi) { setIsAddingAoi(false); return; } setDrawMode(null); setDraftCoords([]); setIsAddingAoi(true); if (window.innerWidth <= 900) setSidebarOpen(false); }}
+                  onToggleAddAoi={() => { if (isAddingAoi) { setIsAddingAoi(false); return; } setDrawMode(null); setDraftCoords([]); setIsAddingAoi(true); }}
                   onAddAoiAt={(lng, lat, opts) => addAoiAt(lng, lat, opts, true)}
                   onPatchAoi={patchAoi}
                   onRemoveAoi={(id) => { setAoiList((prev) => prev.filter((it) => it.id !== id)); if (selectedAoiId === id) setSelectedAoiId(null); }}
@@ -1133,7 +1136,7 @@ export default function App() {
                 <DrawSection
                   step={GEE_LAYERS_ENABLED ? 7 : 6} locked={!wilayahSiap} open={!!openSec.draw} onToggle={() => toggleSec('draw')}
                   items={drawnItems} drawMode={drawMode} draftCount={draftCoords.length}
-                  onStartDraw={(kind) => { setIsAddingAoi(false); setDrawMode(kind); setDraftCoords([]); if (window.innerWidth <= 900) setSidebarOpen(false); }}
+                  onStartDraw={(kind) => { setIsAddingAoi(false); setDrawMode(kind); setDraftCoords([]); }}
                   onUndoDraft={() => setDraftCoords((prev) => prev.slice(0, -1))}
                   onFinishDraw={finishDraw}
                   onCancelDraw={() => { setDrawMode(null); setDraftCoords([]); }}
@@ -1288,13 +1291,11 @@ export default function App() {
               <Icon name="printer" size={16} /> {exporting === 'pdf' ? 'Memproses...' : `Ekspor PDF A4 ${pdfOrient === 'p' ? 'Potret' : ''}`.trim()}
             </button>
           </div>
+          </div>
         </aside>
 
         <main className="gl-stage">
           <div className="gl-toolbar">
-            <button type="button" className="gl-btn gl-btn--sm gl-menu-btn" onClick={() => setSidebarOpen(true)}>
-              <Icon name="sliders" size={14} /> Pengaturan
-            </button>
             <div className="gl-toolbar__text">
               <div className="gl-toolbar__title">{regionTitle}</div>
               <div className="gl-toolbar__sub">{regionSub}</div>

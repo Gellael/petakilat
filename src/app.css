@@ -45,8 +45,8 @@
 .gl-side__title{display:flex;align-items:center;gap:6px;font-family:'Newsreader','Cormorant Garamond',Georgia,serif;font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;color:#fff}
 .gl-side__title svg{fill:#7be3b4;stroke:#3fc08b}
 .gl-side__sub{font-size:12px;color:rgba(224,244,234,.68);margin-top:2px}
-.gl-side__close{display:none}
 .gl-side__body{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,#f1f6f3,#e9f1ec);scrollbar-width:thin;scrollbar-color:#b9d0c5 transparent}
+.gl-side__scroll{display:contents}
 .gl-side__foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-top:1px solid #d5e3db;background:#fff}
 
 .gl-sec{position:relative;background:var(--surface);border:1px solid #dbe8e0;border-radius:14px;flex-shrink:0}
@@ -171,21 +171,25 @@
 .gl-scalerow .gl-input{font-variant-numeric:tabular-nums}
 .gl-scalepre{display:flex;flex-wrap:wrap;gap:6px}
 .gl-scalepre button{cursor:pointer}
-.gl-menu-btn{display:none}
 .gl-paper{position:relative;flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:20px;background-color:#e3ede7;background-image:radial-gradient(#c3d6cb 1px,transparent 1px);background-size:18px 18px}
 .gl-paper::-webkit-scrollbar{width:10px;height:10px}
 .gl-paper::-webkit-scrollbar-thumb{background:#b9d0c5;border-radius:10px;border:2px solid #e3ede7}
-.gl-backdrop{display:none}
 
 @media (max-width:900px){
-  .gl-side{position:fixed;top:0;bottom:0;left:0;width:min(420px,92vw);visibility:hidden;transform:translateX(-102%);transition:transform .25s ease,visibility .25s;box-shadow:var(--shadow)}
-  .gl-side.is-open{visibility:visible;transform:none}
-  .gl-side__close{display:inline-grid}
-  .gl-backdrop{display:block;position:fixed;inset:0;z-index:25;background:rgba(12,31,25,.45)}
-  .gl-menu-btn{display:inline-flex}
-  .gl-toolbar__title{font-size:18px}
+  /* Mobile: satu kolom. Header -> peta (tetap di atas) -> panel pengaturan (digulir) -> tombol ekspor */
+  .gl-app{flex-direction:column}
+  .gl-side{display:contents}
+  .gl-side__head{order:1;flex:none;padding:10px 12px}
+  .gl-side__sub{display:none}
+  .gl-stage{order:2;flex:none;z-index:20;box-shadow:0 12px 24px -16px rgba(12,31,25,.55)}
+  .gl-side__scroll{order:3;flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#e9f1ec;scrollbar-width:thin}
+  .gl-side__body{flex:none;overflow:visible;min-height:auto}
+  .gl-side__foot{flex:none;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+  .gl-toolbar{min-height:48px;padding:6px 12px;gap:8px}
+  .gl-toolbar__title{font-size:16px}
+  .gl-toolbar__sub{font-size:11.5px}
   .gl-toolbar__chips .gl-chip:last-child{display:none}
-  .gl-paper{padding:12px}
+  .gl-paper{flex:none;min-height:0;overflow:hidden;padding:12px}
 }
 
 /* ---------- skeleton loading ---------- */
@@ -421,7 +425,7 @@
   .gl-spec div{grid-template-columns:1fr;gap:4px}
 }
 @media (max-width:600px){
-  .gl-bento,.gl-flow,.gl-side__foot,.gl-audience{grid-template-columns:1fr}
+  .gl-bento,.gl-flow,.gl-audience{grid-template-columns:1fr}
   .gl-tile,.gl-tile--w4,.gl-tile--w6{grid-column:span 1}
   .gl-tile--split{flex-direction:column;align-items:stretch}
   .gl-cta .gl-btn,.gl-case-actions .gl-btn{flex:1 1 100%}
