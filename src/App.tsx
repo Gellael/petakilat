@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import * as turf from '@turf/turf';
-import { UserCircle } from 'lucide-react';
+import { FilePlus2, History, UserCircle } from 'lucide-react';
 import { useHomeMotion, useHeroMap } from './motion';
 import { useHomeFx } from './Homefx';
 import { useAuth, AuthModal, AccountModal, apiFetch, PAID_FEATURES_ENABLED } from './auth';
@@ -29,6 +29,12 @@ import { AoiSection } from './components/AoiSection';
 import { DrawSection } from './components/DrawSection';
 import { type DrawKind, type DrawnItem, drawnBbox, syncDrawnToMap } from './geoDraw';
 import { MapSheet } from './components/MapSheet';
+import { HistoryModal } from './components/HistoryModal';
+import {
+  DEFAULT_PROJECT_DATA, type ProjectData, type ProjectSnapshot,
+  clearAllHistory, deleteProjectSnapshot, getActiveProjectId, loadHistory,
+  newProjectId, saveProjectSnapshot, setActiveProjectId,
+} from './projectStorage';
 import './app.css';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -70,6 +76,15 @@ export default function App() {
     lokasi: true, custom: false, dasar: false, simbol: false, gee: false, aoi: false, draw: false, identitas: false, layout: false,
   });
   const toggleSec = (k: string) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
+
+  // --- RIWAYAT & LOCAL STORAGE ---
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyList, setHistoryList] = useState<ProjectSnapshot[]>(() => loadHistory());
+  const [currentProjectId, setCurrentProjectId] = useState<string>(() => getActiveProjectId() || newProjectId());
+  const currentProjectIdRef = useRef(currentProjectId); currentProjectIdRef.current = currentProjectId;
+  const restoringRef = useRef(false);
+  const didAutoRestoreRef = useRef(false);
+  const [mapView, setMapView] = useState<{ center: [number, number] | null; zoom: number | null }>({ center: null, zoom: null });
 
   // --- LAYER KUSTOM (SHP / GEOJSON) ---
   const [customLayers, setCustomLayers] = useState<CustomLayerItem[]>([]);
@@ -147,7 +162,17 @@ export default function App() {
   const [showNeighbors, setShowNeighbors] = useState(true);
   const [neighborStrokeColor, setNeighborStrokeColor] = useState('#475569');
   const [showLabels, setShowLabels] = useState(true);
+  const [labelPos, setLabelPos] = useState<[number, number] | null>(null);
+  const labelPosRef = useRef(labelPos); labelPosRef.current = labelPos;
   const [showCoordinateGrid, setShowCoordinateGrid] = useState(true);
+  const symbologyRef = useRef({
+    fillColor, opacityVal, strokeColor, strokeWidth,
+    showNeighbors, neighborStrokeColor, showLabels, bigFaceMode,
+  });
+  symbologyRef.current = {
+    fillColor, opacityVal, strokeColor, strokeWidth,
+    showNeighbors, neighborStrokeColor, showLabels, bigFaceMode,
+  };
 
   // --- WILAYAH BERTINGKAT ---
   const [listProvinsi, setListProvinsi] = useState<string[]>([]);
@@ -448,7 +473,14 @@ export default function App() {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
     map.on('move', () => { updateMapMetrics(map); refreshInsetRef.current(false); });
-    map.on('moveend', () => { applyScaleRef.current(); refreshInsetRef.current(true); });
+    map.on('moveend', () => {
+      applyScaleRef.current();
+      refreshInsetRef.current(true);
+      if (!restoringRef.current) {
+        const c = map.getCenter();
+        setMapView({ center: [Number(c.lng.toFixed(6)), Number(c.lat.toFixed(6))], zoom: Number(map.getZoom().toFixed(3)) });
+      }
+    });
     map.on('load', () => {
       map.resize();
       updateMapMetrics(map);
@@ -819,10 +851,14 @@ export default function App() {
       .finally(() => setLoadingKab(false));
   };
 
-  const handleSelectDesa = (desa: string) => {
+  const applyDesaToMap = (
+    desa: string,
+    opts?: { preserveMeta?: boolean; preserveView?: boolean; kab?: string; prov?: string; labelPos?: [number, number] | null },
+  ) => {
     setSelectedDesa(desa);
     if (!desa || !mapInstance.current || !currentGeoJsonRef.current) return;
     const map = mapInstance.current;
+    const sym = symbologyRef.current;
     const all = currentGeoJsonRef.current.features;
     const matched = all.filter((f: any) => getFeatureName(f.properties).toLowerCase() === desa.toLowerCase());
     const others = all.filter((f: any) => getFeatureName(f.properties).toLowerCase() !== desa.toLowerCase());
@@ -832,49 +868,306 @@ export default function App() {
     selectedFeatureRef.current = feat;
     const props = feat.properties || {};
     setSelectedProps(props);
-    setJudulUtama('PETA ADMINISTRASI DESA');
-    setNamaWilayahJudul(desa.toUpperCase());
-    const kec = props.WADMKC || props.wadmkc || props.KECAMATAN || '';
-    setSubJudul(`KECAMATAN ${kec ? kec.toUpperCase() + ' - ' : ''}KABUPATEN ${(selectedKab || '').toUpperCase()} - PROVINSI ${(selectedProv || '').toUpperCase()}`);
+    if (!opts?.preserveMeta) {
+      const kabName = opts?.kab ?? selectedKab;
+      const provName = opts?.prov ?? selectedProv;
+      setJudulUtama('PETA ADMINISTRASI DESA');
+      setNamaWilayahJudul(desa.toUpperCase());
+      const kec = props.WADMKC || props.wadmkc || props.KECAMATAN || '';
+      setSubJudul(`KECAMATAN ${kec ? kec.toUpperCase() + ' - ' : ''}KABUPATEN ${(kabName || '').toUpperCase()} - PROVINSI ${(provName || '').toUpperCase()}`);
+    }
 
     if (map.getLayer('wilayah-fill')) map.removeLayer('wilayah-fill');
     if (map.getLayer('wilayah-outline')) map.removeLayer('wilayah-outline');
 
+    const neighborVis = sym.showNeighbors ? 'visible' : 'none';
     const otherFc = turf.featureCollection(others);
     if (map.getSource('neighbor-desa-source')) (map.getSource('neighbor-desa-source') as maplibregl.GeoJSONSource).setData(otherFc);
     else map.addSource('neighbor-desa-source', { type: 'geojson', data: otherFc });
-    if (!map.getLayer('neighbor-desa-layer')) map.addLayer({ id: 'neighbor-desa-layer', type: 'fill', source: 'neighbor-desa-source', paint: { 'fill-color': '#64748b', 'fill-opacity': bigFaceMode ? 0 : 0.1 } });
-    if (!map.getLayer('neighbor-desa-outline')) map.addLayer({ id: 'neighbor-desa-outline', type: 'line', source: 'neighbor-desa-source', paint: { 'line-color': neighborStrokeColor, 'line-width': 1.2, 'line-dasharray': [3, 2] } });
+    if (!map.getLayer('neighbor-desa-layer')) map.addLayer({ id: 'neighbor-desa-layer', type: 'fill', source: 'neighbor-desa-source', layout: { visibility: neighborVis }, paint: { 'fill-color': '#64748b', 'fill-opacity': sym.bigFaceMode ? 0 : 0.1 } });
+    if (!map.getLayer('neighbor-desa-outline')) map.addLayer({ id: 'neighbor-desa-outline', type: 'line', source: 'neighbor-desa-source', layout: { visibility: neighborVis }, paint: { 'line-color': sym.neighborStrokeColor, 'line-width': 1.2, 'line-dasharray': [3, 2] } });
 
     const selectedFc = turf.featureCollection(matched);
     if (map.getSource('selected-desa-source')) (map.getSource('selected-desa-source') as maplibregl.GeoJSONSource).setData(selectedFc);
     else map.addSource('selected-desa-source', { type: 'geojson', data: selectedFc });
     if (map.getLayer('selected-desa-layer')) map.removeLayer('selected-desa-layer');
     if (map.getLayer('selected-desa-outline')) map.removeLayer('selected-desa-outline');
-    map.addLayer({ id: 'selected-desa-layer', type: 'fill', source: 'selected-desa-source', paint: { 'fill-color': fillColor, 'fill-opacity': bigFaceMode ? 0 : Number(opacityVal) } });
-    map.addLayer({ id: 'selected-desa-outline', type: 'line', source: 'selected-desa-source', paint: { 'line-color': strokeColor, 'line-width': Number(strokeWidth) } });
+    map.addLayer({ id: 'selected-desa-layer', type: 'fill', source: 'selected-desa-source', paint: { 'fill-color': sym.fillColor, 'fill-opacity': sym.bigFaceMode ? 0 : Number(sym.opacityVal) } });
+    map.addLayer({ id: 'selected-desa-outline', type: 'line', source: 'selected-desa-source', paint: { 'line-color': sym.strokeColor, 'line-width': Number(sym.strokeWidth) } });
 
     try {
       const centerCoords = turf.centroid(feat).geometry.coordinates as [number, number];
+      const pos = opts?.labelPos ?? labelPosRef.current ?? centerCoords;
       labelMarkerRef.current?.remove();
       const el = document.createElement('div');
       el.className = 'qgis-minimal-desa-label';
       el.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);backdrop-filter:blur(6px);padding:5px 13px;border-radius:20px;border:1px solid rgba(15,23,42,.2);box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:grab;user-select:none;white-space:nowrap;transform:translateX(-50%);';
       el.title = 'Geser untuk memindahkan label desa';
       el.innerHTML = `<span style="color:#94a3b8;font-size:10px;pointer-events:none;">⠿⠿</span><span style="font-size:11px;font-weight:800;color:#0f172a;letter-spacing:1px;text-transform:uppercase;font-family:'Inter',system-ui,sans-serif;pointer-events:none;">${escapeHtml(desa)}</span>`;
-      const marker = new maplibregl.Marker({ element: el, draggable: true, anchor: 'top-left', offset: [0, 0] }).setLngLat(centerCoords).addTo(map);
+      const marker = new maplibregl.Marker({ element: el, draggable: true, anchor: 'top-left', offset: [0, 0] }).setLngLat(pos).addTo(map);
       marker.on('dragstart', () => { el.style.cursor = 'grabbing'; });
-      marker.on('dragend', () => { el.style.cursor = 'grab'; });
+      marker.on('dragend', () => {
+        el.style.cursor = 'grab';
+        const ll = marker.getLngLat();
+        setLabelPos([Number(ll.lng.toFixed(6)), Number(ll.lat.toFixed(6))]);
+      });
       labelMarkerRef.current = marker;
-      if (!showLabels) el.style.display = 'none';
+      if (!sym.showLabels) el.style.display = 'none';
     } catch { }
 
-    try {
-      map.resize();
-      map.fitBounds(turf.bbox(selectedFc) as [number, number, number, number], { padding: 70, maxZoom: 15 });
-      setTimeout(() => updateMapMetrics(map), 600);
-    } catch { }
+    if (!opts?.preserveView) {
+      try {
+        map.resize();
+        map.fitBounds(turf.bbox(selectedFc) as [number, number, number, number], { padding: 70, maxZoom: 15 });
+        setTimeout(() => updateMapMetrics(map), 600);
+      } catch { }
+    }
   };
+
+  const handleSelectDesa = (desa: string) => {
+    setLabelPos(null);
+    labelPosRef.current = null;
+    applyDesaToMap(desa);
+  };
+
+  // --- LOCAL STORAGE: SIMPAN, PULIHKAN, MULAI BARU ---
+  const isWorkMeaningful = () =>
+    !!selectedKab || customLayers.length > 0 || aoiList.length > 0 || drawnItems.length > 0 ||
+    !!namaWilayahJudul || !!logoInstansi || !!logoMitra;
+
+  const buildCurrentSnapshot = (id = currentProjectIdRef.current): ProjectSnapshot => {
+    const map = mapInstance.current;
+    const c = map ? map.getCenter() : null;
+    const data: ProjectData = {
+      selectedProv, selectedKab, selectedDesa, labelPos,
+      mapCenter: c ? [Number(c.lng.toFixed(6)), Number(c.lat.toFixed(6))] : mapView.center,
+      mapZoom: map ? Number(map.getZoom().toFixed(3)) : mapView.zoom,
+      layoutMode, bigFaceMode,
+      judulUtama, namaWilayahJudul, subJudul, sumberData, pembuatPeta, tahunPeta,
+      nomorLembar, edisiPeta, alamatInstansi, riwayatPeta, catatanPeta, hakCipta,
+      showLegendBasemap, showDisclaimer,
+      logoInstansi, logoMitra, showTtd, ttdTempatTanggal, penandatangan,
+      basemapKey, insetBasemapKey, showInsetContext, showInset2,
+      compassStyle, scaleMode, manualScale,
+      geeActive, geeOpacity, geeMask,
+      dimOn, dimLevel,
+      fillColor, opacityVal, strokeColor, strokeWidth,
+      showNeighbors, neighborStrokeColor, showLabels, showCoordinateGrid,
+      aoiList, drawnItems, customLayers, exportDpi,
+    };
+    const title = namaWilayahJudul || (selectedDesa ? `Desa ${selectedDesa}` : '') || selectedKab || customLayers[0]?.name || 'Peta Tanpa Judul';
+    const subtitle = `${judulUtama}${selectedKab ? ` • ${selectedKab}` : ''}`;
+    return { v: 1, id, title, subtitle, updatedAt: Date.now(), data };
+  };
+
+  const flushSaveNow = () => {
+    if (restoringRef.current || activePage !== 'admin-map') return;
+    const existing = loadHistory().some((x) => x.id === currentProjectIdRef.current);
+    if (!isWorkMeaningful() && !existing) return;
+    const snap = buildCurrentSnapshot();
+    const { list } = saveProjectSnapshot(snap);
+    setHistoryList(list);
+    setActiveProjectId(snap.id);
+  };
+
+  const clearMapRegionLayers = (map: maplibregl.Map | null) => {
+    labelMarkerRef.current?.remove(); labelMarkerRef.current = null;
+    selectedFeatureRef.current = null;
+    currentGeoJsonRef.current = null;
+    if (!map) return;
+    ['selected-desa-layer', 'selected-desa-outline', 'neighbor-desa-layer', 'neighbor-desa-outline', 'wilayah-fill', 'wilayah-outline'].forEach((id) => {
+      try { if (map.getLayer(id)) map.removeLayer(id); } catch { }
+    });
+    ['selected-desa-source', 'neighbor-desa-source', 'aiven-batas'].forEach((src) => {
+      try { if (map.getSource(src)) (map.getSource(src) as maplibregl.GeoJSONSource).setData(EMPTY_FC as any); } catch { }
+    });
+    GEE_LAYERS.forEach((l) => { removeGeeLayer(map, l.key); delete geeTileUrlRef.current[l.key]; });
+  };
+
+  const applyProjectDataToState = (d: ProjectData) => {
+    setLayoutMode(d.layoutMode); setBigFaceMode(d.bigFaceMode);
+    setJudulUtama(d.judulUtama); setNamaWilayahJudul(d.namaWilayahJudul); setSubJudul(d.subJudul);
+    setSumberData(d.sumberData); setPembuatPeta(d.pembuatPeta); setTahunPeta(d.tahunPeta);
+    setNomorLembar(d.nomorLembar); setEdisiPeta(d.edisiPeta); setAlamatInstansi(d.alamatInstansi);
+    setRiwayatPeta(d.riwayatPeta); setCatatanPeta(d.catatanPeta); setHakCipta(d.hakCipta);
+    setShowLegendBasemap(d.showLegendBasemap); setShowDisclaimer(d.showDisclaimer);
+    setLogoInstansi(d.logoInstansi); setLogoMitra(d.logoMitra);
+    setShowTtd(d.showTtd); setTtdTempatTanggal(d.ttdTempatTanggal);
+    setPenandatangan(d.penandatangan?.length ? d.penandatangan : DEFAULT_PROJECT_DATA.penandatangan);
+    setBasemapKey(d.basemapKey); basemapKeyRef.current = d.basemapKey;
+    setInsetBasemapKey(d.insetBasemapKey); setShowInsetContext(d.showInsetContext); setShowInset2(d.showInset2);
+    setCompassStyle(d.compassStyle);
+    scaleModeRef.current = d.scaleMode; setScaleMode(d.scaleMode);
+    manualScaleRef.current = d.manualScale; setManualScale(d.manualScale);
+    setScaleInput(d.manualScale.toLocaleString('id-ID')); setScaleError('');
+    setGeeOpacity(d.geeOpacity); geeOpacityRef.current = d.geeOpacity;
+    setGeeMask(d.geeMask); geeMaskRef.current = d.geeMask;
+    setGeeActive(d.geeActive || {}); geeActiveRef.current = d.geeActive || {};
+    setDimOn(d.dimOn); setDimLevel(d.dimLevel);
+    setFillColor(d.fillColor); fillColorRef.current = d.fillColor;
+    setOpacityVal(d.opacityVal);
+    setStrokeColor(d.strokeColor); strokeColorRef.current = d.strokeColor;
+    setStrokeWidth(d.strokeWidth);
+    setShowNeighbors(d.showNeighbors); setNeighborStrokeColor(d.neighborStrokeColor);
+    setShowLabels(d.showLabels); setLabelPos(d.labelPos ?? null); labelPosRef.current = d.labelPos ?? null;
+    setShowCoordinateGrid(d.showCoordinateGrid);
+    symbologyRef.current = {
+      fillColor: d.fillColor, opacityVal: d.opacityVal, strokeColor: d.strokeColor, strokeWidth: d.strokeWidth,
+      showNeighbors: d.showNeighbors, neighborStrokeColor: d.neighborStrokeColor,
+      showLabels: d.showLabels, bigFaceMode: d.bigFaceMode,
+    };
+    setAoiList(d.aoiList || []); setSelectedAoiId(null);
+    setDrawnItems(d.drawnItems || []); setDrawMode(null); setDraftCoords([]);
+    setCustomLayers(d.customLayers || []); setEditingCustomId(null);
+    setExportDpi(d.exportDpi || 300);
+    setMapView({ center: d.mapCenter, zoom: d.mapZoom });
+  };
+
+  const restoreSnapshot = async (snap: ProjectSnapshot) => {
+    const d = { ...DEFAULT_PROJECT_DATA, ...snap.data };
+    restoringRef.current = true;
+    setCurrentProjectId(snap.id);
+    currentProjectIdRef.current = snap.id;
+    setActiveProjectId(snap.id);
+
+    const map = mapInstance.current;
+    clearMapRegionLayers(map);
+    applyProjectDataToState(d);
+
+    setSelectedProv(d.selectedProv);
+    setSelectedKab(d.selectedKab);
+    setSelectedDesa(d.selectedDesa);
+    setSelectedProps(null);
+    setListKabupaten([]);
+    setListDesa([]);
+
+    if (map) {
+      swapBasemap(map, d.basemapKey);
+      if (d.scaleMode === 'auto') { map.setMinZoom(0); map.setMaxZoom(22); }
+    }
+
+    if (d.selectedProv) {
+      setLoadingKabList(true);
+      fetch(`${API}/api/get-wilayah?provinsi=${encodeURIComponent(d.selectedProv)}`)
+        .then((res) => res.json())
+        .then((kabs) => { if (Array.isArray(kabs)) setListKabupaten(kabs); })
+        .catch(() => { })
+        .finally(() => setLoadingKabList(false));
+    }
+
+    if (d.selectedKab) {
+      setLoadingKab(true);
+      try {
+        const res = await apiFetch(`/api/get-desa?kabupaten=${encodeURIComponent(d.selectedKab)}`);
+        const geoJsonData = await res.json().catch(() => null);
+        if (res.ok && geoJsonData?.features) {
+          currentGeoJsonRef.current = JSON.parse(JSON.stringify(geoJsonData));
+          const desaSet = new Set<string>();
+          geoJsonData.features.forEach((f: any) => { const nm = getFeatureName(f.properties); if (nm) desaSet.add(nm); });
+          setListDesa(Array.from(desaSet).sort());
+          if (map) {
+            runWhenReady(map, () => {
+              if (d.selectedDesa) {
+                applyDesaToMap(d.selectedDesa, { preserveMeta: true, preserveView: !!(d.mapCenter && d.mapZoom), labelPos: d.labelPos });
+                const tone = (BASEMAP_TILES[d.basemapKey] || BASEMAP_TILES.citra).tone;
+                const maskOn = d.dimOn || d.bigFaceMode;
+                updateDimMask(map, selectedFeatureRef.current, maskOn, d.dimOn ? d.dimLevel : 0.5, d.dimOn ? '#000000' : (tone === 'dark' ? '#0f172a' : '#ffffff'));
+              } else {
+                if (map.getSource('aiven-batas')) (map.getSource('aiven-batas') as maplibregl.GeoJSONSource).setData(geoJsonData);
+                else map.addSource('aiven-batas', { type: 'geojson', data: geoJsonData });
+                if (!map.getLayer('wilayah-fill')) map.addLayer({ id: 'wilayah-fill', type: 'fill', source: 'aiven-batas', paint: { 'fill-color': d.fillColor, 'fill-opacity': Number(d.opacityVal) * 0.7 } });
+                if (!map.getLayer('wilayah-outline')) map.addLayer({ id: 'wilayah-outline', type: 'line', source: 'aiven-batas', paint: { 'line-color': '#1e293b', 'line-width': 1.2 } });
+                if (!d.mapCenter) {
+                  try { map.fitBounds(turf.bbox(geoJsonData) as [number, number, number, number], { padding: 40, maxZoom: 12 }); } catch { }
+                }
+              }
+              if (d.mapCenter && d.mapZoom) {
+                map.jumpTo({ center: d.mapCenter, zoom: d.mapZoom });
+              }
+              if (d.scaleMode === 'manual') applyManualScale(true);
+              updateMapMetrics(map);
+            });
+          }
+        }
+      } catch { }
+      finally { setLoadingKab(false); }
+    } else if (map && d.mapCenter && d.mapZoom) {
+      runWhenReady(map, () => {
+        map.jumpTo({ center: d.mapCenter!, zoom: d.mapZoom! });
+        if (d.scaleMode === 'manual') applyManualScale(true);
+        updateMapMetrics(map);
+      });
+    }
+
+    const activeGee = Object.keys(d.geeActive || {}).filter((k) => d.geeActive[k]);
+    if (activeGee.length > 0 && map) {
+      runWhenReady(map, () => { activeGee.forEach((k) => { void muatGeeLayer(k); }); });
+    }
+
+    setTimeout(() => { restoringRef.current = false; }, 700);
+  };
+
+  const handleStartNew = () => {
+    flushSaveNow();
+    restoringRef.current = true;
+    const nextId = newProjectId();
+    setCurrentProjectId(nextId);
+    currentProjectIdRef.current = nextId;
+    setActiveProjectId(null);
+
+    const map = mapInstance.current;
+    clearMapRegionLayers(map);
+    applyProjectDataToState(DEFAULT_PROJECT_DATA);
+    setSelectedProv(''); setSelectedKab(''); setSelectedDesa(''); setSelectedProps(null);
+    setListKabupaten([]); setListDesa([]);
+    setApiError(''); setCustomErr(''); setCustomWarn(''); setGeeMsg(''); setGeeErr(false);
+    setOpenSec((p) => ({ ...p, lokasi: true }));
+
+    if (map) {
+      swapBasemap(map, DEFAULT_PROJECT_DATA.basemapKey);
+      map.setMinZoom(0); map.setMaxZoom(22);
+      map.jumpTo({ center: [102.148, -3.447], zoom: 13 });
+      updateMapMetrics(map);
+    }
+    setTimeout(() => { restoringRef.current = false; }, 300);
+  };
+
+  useEffect(() => {
+    if (activePage !== 'admin-map' || auth.loading || !auth.user || didAutoRestoreRef.current) return;
+    didAutoRestoreRef.current = true;
+    const activeId = getActiveProjectId();
+    if (!activeId) return;
+    const found = loadHistory().find((x) => x.id === activeId);
+    if (found) void restoreSnapshot(found);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage, auth.loading, auth.user]);
+
+  useEffect(() => {
+    if (activePage !== 'admin-map' || restoringRef.current) return;
+    const t = setTimeout(() => { flushSaveNow(); }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activePage, selectedProv, selectedKab, selectedDesa, labelPos, mapView,
+    layoutMode, bigFaceMode, judulUtama, namaWilayahJudul, subJudul, sumberData, pembuatPeta, tahunPeta,
+    nomorLembar, edisiPeta, alamatInstansi, riwayatPeta, catatanPeta, hakCipta,
+    showLegendBasemap, showDisclaimer, logoInstansi, logoMitra, showTtd, ttdTempatTanggal, penandatangan,
+    basemapKey, insetBasemapKey, showInsetContext, showInset2, compassStyle, scaleMode, manualScale,
+    geeActive, geeOpacity, geeMask, dimOn, dimLevel,
+    fillColor, opacityVal, strokeColor, strokeWidth, showNeighbors, neighborStrokeColor, showLabels, showCoordinateGrid,
+    aoiList, drawnItems, customLayers, exportDpi,
+  ]);
+
+  useEffect(() => {
+    const onUnload = () => flushSaveNow();
+    window.addEventListener('pagehide', onUnload);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('pagehide', onUnload);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // --- EKSPOR ---
   const exportFileBase = () => `Petakilat-${(selectedDesa || selectedKab || customLayers[0]?.name || 'Wilayah').replace(/\s+/g, '-')}`;
@@ -1046,7 +1339,7 @@ export default function App() {
                   {selectedDesa && showLabels && (
                     <button type="button" className="gl-btn gl-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => {
                       if (!selectedFeatureRef.current || !labelMarkerRef.current) return;
-                      try { labelMarkerRef.current.setLngLat(turf.centroid(selectedFeatureRef.current).geometry.coordinates as [number, number]); } catch { }
+                      try { labelMarkerRef.current.setLngLat(turf.centroid(selectedFeatureRef.current).geometry.coordinates as [number, number]); setLabelPos(null); } catch { }
                     }}>
                       <Icon name="rotate" size={14} /> Kembalikan posisi label
                     </button>
@@ -1308,7 +1601,23 @@ export default function App() {
               <div className="gl-toolbar__title">{regionTitle}</div>
               <div className="gl-toolbar__sub">{regionSub}</div>
             </div>
-            <div className="gl-toolbar__chips">
+            <div className="gl-toolbar__chips" style={{ alignItems: 'center' }}>
+              <button
+                type="button"
+                className="gl-btn gl-btn--sm"
+                onClick={() => { setHistoryList(loadHistory()); setShowHistory(true); }}
+                title="Lihat riwayat pengerjaan tersimpan"
+              >
+                <History size={14} /> Riwayat{historyList.length > 0 ? ` (${historyList.length})` : ''}
+              </button>
+              <button
+                type="button"
+                className="gl-btn gl-btn--sm"
+                onClick={handleStartNew}
+                title="Mulai layout peta baru"
+              >
+                <FilePlus2 size={14} /> Baru
+              </button>
               <span className="gl-chip">Zoom {zoom}</span>
               <span className="gl-chip">1 : {displayScale.toLocaleString('id-ID')}</span>
             </div>
@@ -1342,6 +1651,22 @@ export default function App() {
 
       {showAuth && <AuthModal auth={auth} onClose={() => setShowAuth(false)} onSuccess={() => { setShowAuth(false); setActivePage('admin-map'); }} />}
       {showAccount && auth.user && <AccountModal auth={auth} onClose={() => setShowAccount(false)} />}
+      {showHistory && (
+        <HistoryModal
+          items={historyList}
+          activeId={currentProjectId}
+          onClose={() => setShowHistory(false)}
+          onSelect={(snap) => void restoreSnapshot(snap)}
+          onDelete={(id) => {
+            const next = deleteProjectSnapshot(id);
+            setHistoryList(next);
+          }}
+          onClearAll={() => {
+            setHistoryList(clearAllHistory());
+          }}
+          onStartNew={handleStartNew}
+        />
+      )}
     </div>
   );
 }
