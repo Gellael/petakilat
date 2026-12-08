@@ -434,10 +434,18 @@ export default function App() {
       style: { version: 8, sources: { [BASE_SRC]: rasterSource(basemapKeyRef.current) }, layers: [{ id: BASE_LAYER, type: 'raster', source: BASE_SRC, minzoom: 0, maxzoom: 22 }] },
       center: [102.148, -3.447],
       zoom,
+      bearing: 0,
+      pitch: 0,
+      maxPitch: 0,
+      dragRotate: false,
+      touchPitch: false,
+      pitchWithRotate: false,
       attributionControl: false,
     } as any);
 
-    map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
     map.on('move', () => { updateMapMetrics(map); refreshInsetRef.current(false); });
     map.on('moveend', () => { applyScaleRef.current(); refreshInsetRef.current(true); });
