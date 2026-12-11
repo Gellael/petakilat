@@ -1,4 +1,5 @@
 import { type CustomLayerItem, buildCategories } from '../customLayers';
+import { ACCEPT_ATTR } from '../geoFormats';
 import { ColorField, Icon, RangeField, Section, Toggle } from './UiPrimitives';
 
 interface Props {
@@ -25,16 +26,16 @@ export function CustomLayersSection({
   return (
     <Section
       step={step}
-      title="Layer SHP / GeoJSON"
+      title="Layer data peta"
       open={open}
       onToggle={onToggle}
       badge={layers.length > 0 ? <span className="gl-badge">{layers.length} layer</span> : undefined}
     >
       <label className="gl-btn gl-btn--primary gl-btn--block" style={{ cursor: busy ? 'wait' : 'pointer' }}>
-        <Icon name="plus" size={15} /> {busy ? 'Memproses file...' : 'Tambah layer SHP (.zip) / GeoJSON'}
+        <Icon name="plus" size={15} /> {busy ? 'Memproses file...' : 'Tambah layer data peta'}
         <input
           type="file"
-          accept=".zip,.geojson,.json,.shp"
+          accept={ACCEPT_ATTR}
           multiple
           disabled={busy}
           style={{ display: 'none' }}
@@ -42,7 +43,7 @@ export function CustomLayersSection({
         />
       </label>
       <div className="gl-note">
-        Mendukung Shapefile (<code>.zip</code>) dan <code>.geojson</code> proyeksi WGS84. Bisa dipakai sebagai peta utama maupun layer analisa di atas batas desa.
+        Mendukung Shapefile (<code>.zip</code>), <code>.geojson</code>, <code>.kml</code>/<code>.kmz</code>, <code>.gpx</code>, <code>.gpkg</code>, dan <code>.csv</code> titik (kolom lat/lon). Proyeksi UTM dari .prj, GeoPackage, atau GeoJSON dikonversi otomatis ke WGS84. Bisa dipakai sebagai peta utama maupun layer analisa di atas batas desa.
       </div>
       {err && <div className="gl-note gl-note--err">{err}</div>}
       {warn && <div className="gl-note gl-note--warn">{warn}</div>}
@@ -73,6 +74,12 @@ export function CustomLayersSection({
 
                 {isOpen && (
                   <div className="gl-aoi__body">
+                    {(lyr.sourceFormat || (lyr.sourceNotes && lyr.sourceNotes.length > 0)) && (
+                      <div className="gl-note">
+                        {lyr.sourceFormat && <strong>{lyr.sourceFormat}</strong>}
+                        {(lyr.sourceNotes || []).map((n, i) => <div key={i}>{n}</div>)}
+                      </div>
+                    )}
                     <label className="gl-field">
                       <span className="gl-label">Nama layer (di legenda)</span>
                       <input type="text" className="gl-input" value={lyr.name} onChange={(e) => onPatch(lyr.id, { name: e.target.value })} />

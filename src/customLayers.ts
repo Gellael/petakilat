@@ -1,5 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
+import { geojsonCrsCode, isWgs84Code, readGeoFile, reprojectToWgs84, type ParseOptions } from './geoFormats';
 
 export type CustomLayerGeomKind = 'polygon' | 'line' | 'point' | 'mixed';
 
@@ -28,6 +29,10 @@ export interface CustomLayerItem {
   categoryField: string;
   categories: CustomCategoryItem[];
   labelField: string;
+  /** Format sumber (Shapefile, KML, CSV titik, dst.). Opsional agar proyek lama tetap terbaca. */
+  sourceFormat?: string;
+  /** Catatan hasil baca: reproyeksi, baris dilewati, dsb. */
+  sourceNotes?: string[];
 }
 
 export const MAX_CUSTOM_FILE_MB = 15;
@@ -129,30 +134,23 @@ function normalizeGeoJson(raw: any): GeoJSON.FeatureCollection {
   throw new Error('Format GeoJSON tidak dikenali.');
 }
 
-export async function parseVectorFile(file: File, colorIndex = 0): Promise<CustomLayerItem> {
+export async function parseVectorFile(file: File, colorIndex = 0, opts: ParseOptions = {}): Promise<CustomLayerItem> {
   const maxBytes = MAX_CUSTOM_FILE_MB * 1024 * 1024;
   if (file.size > maxBytes) {
     throw new Error(`Ukuran file terlalu besar (${(file.size / 1024 / 1024).toFixed(1)} MB). Maksimal ${MAX_CUSTOM_FILE_MB} MB.`);
   }
 
-  const lower = file.name.toLowerCase();
-  let rawGeoJson: any;
+  // Semua format dikonversi ke GeoJSON WGS84 di geoFormats.ts
+  const read = await readGeoFile(file, opts);
+  const rawGeoJson: any = read.fc;
+  const notes = [...read.notes];
 
-  if (lower.endsWith('.shp')) {
-    throw new Error('File .shp harus dikompres menjadi .zip bersama file .dbf, .shx, dan .prj agar atribut dan proyeksi terbaca.');
-  } else if (lower.endsWith('.zip')) {
-    const shpModule = await import('shpjs');
-    const shpFn = (shpModule.default || shpModule) as (buf: ArrayBuffer) => Promise<any>;
-    const buf = await file.arrayBuffer();
-    rawGeoJson = await shpFn(buf);
-  } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
-    const text = await file.text();
-    rawGeoJson = JSON.parse(text);
-  } else {
-    throw new Error('Format file belum didukung. Gunakan Shapefile (.zip) atau GeoJSON (.geojson / .json).');
+  let fc = normalizeGeoJson(rawGeoJson);
+  const legacyCrs = !Array.isArray(rawGeoJson) ? geojsonCrsCode(rawGeoJson) : null;
+  if (legacyCrs && !isWgs84Code(legacyCrs)) {
+    fc = await reprojectToWgs84(fc, legacyCrs);
+    notes.push(`Koordinat GeoJSON dikonversi dari EPSG:${legacyCrs} ke WGS84.`);
   }
-
-  const fc = normalizeGeoJson(rawGeoJson);
   const validFeatures = fc.features.filter((f) => f && f.geometry);
   if (validFeatures.length === 0) {
     throw new Error('File tidak memiliki fitur geometri yang dapat ditampilkan.');
@@ -165,7 +163,7 @@ export async function parseVectorFile(file: File, colorIndex = 0): Promise<Custo
       const [lon, lat] = pt;
       if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180.5 || Math.abs(lat) > 90.5) {
         throw new Error(
-          'Koordinat file bukan WGS84 (EPSG:4326). Ekspor ulang ke WGS84 atau sertakan file .prj di dalam .zip Shapefile.'
+          'Koordinat file bukan derajat WGS84 (EPSG:4326) dan sistem koordinatnya tidak terbaca. Ekspor ulang ke WGS84, atau sertakan file .prj di dalam .zip Shapefile.'
         );
       }
       break;
@@ -177,7 +175,7 @@ export async function parseVectorFile(file: File, colorIndex = 0): Promise<Custo
     features: validFeatures,
   };
 
-  const baseName = file.name.replace(/\.(zip|geojson|json)$/i, '');
+  const baseName = file.name.replace(/\.[a-z0-9]+$/i, '');
   const color = DEFAULT_COLORS[colorIndex % DEFAULT_COLORS.length];
   const geomKind = detectGeomKind(validFeatures);
   const fields = extractFields(validFeatures);
@@ -201,6 +199,8 @@ export async function parseVectorFile(file: File, colorIndex = 0): Promise<Custo
     categoryField: fields[0] || '',
     categories: fields[0] ? buildCategories(cleanFc, fields[0]) : [],
     labelField: '',
+    sourceFormat: read.format,
+    sourceNotes: notes,
   };
 }
 
