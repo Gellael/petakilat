@@ -1283,7 +1283,7 @@ export default function App() {
                   <SearchSelect label="Provinsi" value={selectedProv} options={listProvinsi} loading={loadingProv} placeholder="Pilih provinsi" onChange={handleSelectProvinsi} onBeforeOpen={cekKreditProvinsi} />
                   <SearchSelect label="Kabupaten / kota" value={selectedKab} options={listKabupaten} loading={loadingKabList} disabled={!selectedProv} placeholder={selectedProv ? 'Pilih kabupaten / kota' : 'Pilih provinsi dahulu'} onChange={handleSelectKabupaten} />
                   <SearchSelect label="Desa / kelurahan" value={selectedDesa} options={listDesa} loading={loadingKab} disabled={!selectedKab || loadingKab} placeholder={loadingKab ? 'Memuat data desa...' : selectedKab ? 'Pilih desa / kelurahan' : 'Pilih kabupaten dahulu'} onChange={handleSelectDesa} />
-                  <div className="gl-note">Punya file SHP (<code>.zip</code>) atau GeoJSON sendiri? Bisa langsung diunggah di langkah <b>4. Layer SHP / GeoJSON</b> tanpa memilih desa.</div>
+                  <div className="gl-note">Punya file SHP (<code>.zip</code>) atau GeoJSON sendiri? Bisa langsung diunggah di langkah <b>4. Layer Data Peta</b> tanpa memilih desa.</div>
                 </Section>
 
                 <Section step={2} locked={!wilayahSiap} title="Peta dasar" open={!!openSec.dasar} onToggle={() => toggleSec('dasar')}>

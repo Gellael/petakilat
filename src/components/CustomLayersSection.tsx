@@ -26,13 +26,13 @@ export function CustomLayersSection({
   return (
     <Section
       step={step}
-      title="Layer data peta"
+      title="Layer Data Peta"
       open={open}
       onToggle={onToggle}
       badge={layers.length > 0 ? <span className="gl-badge">{layers.length} layer</span> : undefined}
     >
       <label className="gl-btn gl-btn--primary gl-btn--block" style={{ cursor: busy ? 'wait' : 'pointer' }}>
-        <Icon name="plus" size={15} /> {busy ? 'Memproses file...' : 'Tambah layer data peta'}
+        <Icon name="plus" size={15} /> {busy ? 'Memproses file...' : 'Tambah Layer'}
         <input
           type="file"
           accept={ACCEPT_ATTR}
